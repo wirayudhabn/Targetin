@@ -1,17 +1,157 @@
-# kalkulator_ipk
+# Kalkulator IPK dan Rencana Studi
 
-A new Flutter project.
+Aplikasi mobile Flutter untuk membantu mahasiswa mencatat nilai mata kuliah per semester, menghitung Indeks Prestasi Semester (IPS) dan Indeks Prestasi Kumulatif (IPK), menentukan batas maksimum SKS semester berikutnya, memvisualisasikan tren IPS dalam grafik, serta mensimulasikan IPS minimal untuk mencapai target IPK.
 
-## Getting Started
+Proyek ini dibuat untuk memenuhi **UAS Pemrograman Mobile (IF23P1903)**.
 
-This project is a starting point for a Flutter application.
+## Identitas Mahasiswa
 
-A few resources to get you started if this is your first Flutter project:
+- **Nama:** I Putu Wirayudha Brahmananda
+- **NIM:** 2401020059
+- **Mata Kuliah:** Pemrograman Mobile (IF23P1903)
+- **Jenis Pengerjaan:** Individu
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+---
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Fitur Utama
+
+1. **CRUD Data Semester dan Mata Kuliah** — Tambah, lihat, ubah, dan hapus semester serta mata kuliah (nama, jumlah SKS 1–6, dan nilai huruf), dilengkapi dialog konfirmasi hapus dan snackbar **Undo**.
+2. **Perhitungan IPS & IPK Otomatis** — IPS dihitung per semester, sedangkan IPK kumulatif dihitung dari seluruh mata kuliah di semua semester menggunakan aritmetika integer dan pembulatan *round half up* 2 desimal.
+3. **Penentuan Batas SKS Semester Depan** — Menghitung batas maksimum SKS secara otomatis berdasarkan IPS semester terakhir yang memiliki mata kuliah.
+4. **Simulasi Target IPK** — Menghitung IPS minimal semester depan untuk mencapai target IPK (dengan input angka dan slider), dibulatkan ke atas (*ceil*) pada 2 desimal.
+5. **Grafik Tren IPS (`fl_chart`)** — Menampilkan grafik garis tren IPS per semester dengan animasi halus dan tooltip interaktif.
+6. **Persistensi Lokal & Pengaturan Tema** — Data semester dan mata kuliah disimpan di SQLite (`sqflite`), sedangkan preferensi tema Material 3 (Sistem, Terang, Gelap) disimpan dengan `shared_preferences`.
+
+---
+
+## Aturan Bisnis
+
+Seluruh konstanta aturan bisnis disimpan terpusat di [`lib/services/grading_rules.dart`](lib/services/grading_rules.dart) dan dibaca oleh [`lib/services/gpa_calculator.dart`](lib/services/gpa_calculator.dart):
+
+### 1. Bobot Nilai Huruf
+| Nilai Huruf | Bobot |
+| :---: | :---: |
+| `A` | `4,0` |
+| `B+` | `3,5` |
+| `B` | `3,0` |
+| `C+` | `2,5` |
+| `C` | `2,0` |
+| `D` | `1,0` |
+| `E` | `0,0` |
+
+### 2. Rumus IPS dan IPK
+- $\text{IPS / IPK} = \frac{\sum (\text{SKS} \times \text{Bobot})}{\sum \text{SKS}}$, dibulatkan **2 angka di belakang koma** (*round half up*).
+- IPK dihitung dari **seluruh mata kuliah di semua semester**, bukan rata-rata IPS tiap semester.
+- Jika total SKS = `0`, IPS/IPK tidak dihitung (`null`) untuk menghindari pembagian dengan nol.
+
+### 3. Batas SKS Semester Berikutnya
+Ditentukan dari IPS semester terakhir yang sudah dibulatkan 2 desimal:
+- `IPS >= 3,00` → **24 SKS**
+- `2,50` s.d. `2,99` → **21 SKS**
+- `2,00` s.d. `2,49` → **18 SKS**
+- `< 2,00` → **15 SKS**
+
+### 4. Simulasi Target IPK
+$$\text{IPS Minimal} = \frac{\text{Target IPK} \times (\text{SKS}_{\text{lama}} + \text{SKS}_{\text{baru}}) - \text{IPK}_{\text{lama}} \times \text{SKS}_{\text{lama}}}{\text{SKS}_{\text{baru}}}$$
+
+- Hasil dibulatkan **ke atas (*ceil*) pada 2 desimal** agar IPS yang disarankan benar-benar cukup mencapai target.
+- Jika hasil `> 4,00`, aplikasi menampilkan bahwa **target tidak mungkin dicapai dalam satu semester**.
+- Jika hasil `<= 0,00`, aplikasi menampilkan bahwa **target sudah tercapai**.
+
+---
+
+## Struktur Folder
+
+```text
+lib/
+├── data/        # DatabaseHelper (sqflite) & StudyRepository
+├── models/      # Model Semester & Course (toMap, fromMap, copyWith)
+├── providers/   # StudyProvider & ThemeProvider (Provider / ChangeNotifier)
+├── screens/     # Dashboard, Daftar Semester, Detail Semester, Simulasi, Grafik, Pengaturan
+├── services/    # GradingRules, GpaCalculator, InputValidator (Dart murni)
+├── theme/       # Konfigurasi Material 3 light/dark theme & warna chip nilai
+├── utils/       # Formatter angka koma Indonesia (formatGpa, formatTrend)
+└── widgets/     # GradeChip, ConfirmDeleteDialog, StateViews (Loading/Empty/Error)
+```
+
+---
+
+## Cara Menjalankan Aplikasi
+
+Pastikan Flutter SDK (stable terbaru, Dart 3) sudah terpasang dan emulator atau perangkat Android terhubung.
+
+```bash
+cd kalkulator_ipk
+flutter pub get
+flutter run
+```
+
+Untuk memeriksa kualitas kode statis:
+
+```bash
+flutter analyze
+```
+
+---
+
+## Cara Menjalankan Unit & Widget Test
+
+Proyek ini memiliki 26 pengujian di folder `test/` (`gpa_calculator_test.dart`, `study_data_and_provider_test.dart`, dan `widget_test.dart`) yang mencakup 3 contoh uji wajib dosen, kasus tepi pembulatan & batas SKS, CRUD `sqflite` in-memory, validasi form, `StudyProvider`, dan widget test awal.
+
+```bash
+cd kalkulator_ipk
+flutter test
+```
+
+---
+
+## Build APK Release
+
+Untuk membangun file APK versi rilis Android:
+
+```bash
+cd kalkulator_ipk
+flutter build apk --release
+```
+
+Setelah proses build selesai, file APK hasil kompilasi berada di:
+
+```text
+build/app/outputs/flutter-apk/app-release.apk
+```
+
+Jika ingin membuat APK terpisah per arsitektur CPU (ukuran file lebih kecil):
+
+```bash
+flutter build apk --release --split-per-abi
+```
+
+Output split APK berada di folder `build/app/outputs/flutter-apk/` (`app-armeabi-v7a-release.apk`, `app-arm64-v8a-release.apk`, dan `app-x86_64-release.apk`).
+
+---
+
+## Screenshot Aplikasi
+
+> **Catatan:** Ambil screenshot dari emulator/perangkat lalu simpan ke folder `docs/screenshots/` dan perbarui tautan gambar di bawah ini.
+
+| 1. Beranda (Dashboard) | 2. Daftar & Detail Semester |
+| :---: | :---: |
+| ![Dashboard](docs/screenshots/01-dashboard.png) | ![Semester](docs/screenshots/02-semester-detail.png) |
+| *Placeholder: `docs/screenshots/01-dashboard.png`* | *Placeholder: `docs/screenshots/02-semester-detail.png`* |
+
+| 3. Simulasi Target IPK | 4. Grafik Tren IPS |
+| :---: | :---: |
+| ![Simulasi Target](docs/screenshots/03-simulasi-target.png) | ![Grafik IPS](docs/screenshots/04-grafik-ips.png) |
+| *Placeholder: `docs/screenshots/03-simulasi-target.png`* | *Placeholder: `docs/screenshots/04-grafik-ips.png`* |
+
+*(Opsional)* Screenshot tambahan untuk Mode Gelap / Pengaturan:
+- `docs/screenshots/05-pengaturan-dark-mode.png`
+
+---
+
+## Dokumen Pendukung Demo UAS
+
+- Naskah Demo Video (3–5 menit): [`docs/demo-script.md`](docs/demo-script.md)
+- 10 Pertanyaan Dosen & Jawaban Singkat: [`docs/qa-dosen.md`](docs/qa-dosen.md)
+- Spesifikasi Proyek: [`docs/spec.md`](docs/spec.md)
+- Design System: [`docs/design-system.md`](docs/design-system.md)

@@ -14,17 +14,23 @@ void main() {
     WidgetTester tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
-    final dbHelper = DatabaseHelper.forTesting(
-      databaseFactory: databaseFactoryFfi,
-      path: inMemoryDatabasePath,
-    );
-    final studyProvider = StudyProvider(
-      repository: StudyRepository(dbHelper: dbHelper),
-    );
-    await studyProvider.loadSemesters();
+    late DatabaseHelper dbHelper;
+    late StudyProvider studyProvider;
+    late ThemeProvider themeProvider;
 
-    final themeProvider = ThemeProvider();
-    await themeProvider.loadTheme();
+    await tester.runAsync(() async {
+      dbHelper = DatabaseHelper.forTesting(
+        databaseFactory: databaseFactoryFfi,
+        path: inMemoryDatabasePath,
+      );
+      studyProvider = StudyProvider(
+        repository: StudyRepository(dbHelper: dbHelper),
+      );
+      await studyProvider.loadSemesters();
+
+      themeProvider = ThemeProvider();
+      await themeProvider.loadTheme();
+    });
 
     await tester.pumpWidget(
       KalkulatorIpkApp(
@@ -41,6 +47,8 @@ void main() {
     expect(find.text('Simulasi'), findsOneWidget);
     expect(find.text('Grafik'), findsOneWidget);
 
-    await dbHelper.close();
+    await tester.runAsync(() async {
+      await dbHelper.close();
+    });
   });
 }
