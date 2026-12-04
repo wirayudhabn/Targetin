@@ -1,0 +1,256 @@
+import 'dart:collection';
+
+import 'package:flutter/foundation.dart';
+
+import '../data/study_repository.dart';
+import '../models/course.dart';
+import '../models/semester.dart';
+import '../services/gpa_calculator.dart';
+import '../services/input_validator.dart';
+
+/// State management utama berbasis ChangeNotifier (Provider) untuk data
+/// semester, mata kuliah, perhitungan IPS/IPK, dan status UI.
+class StudyProvider extends ChangeNotifier {
+  final StudyRepository _repository;
+
+  List<Semester> _semesters = [];
+  bool _isLoading = false;
+  String? _errorMessage;
+
+  StudyProvider({StudyRepository? repository})
+      : _repository = repository ?? StudyRepository();
+
+  /// Daftar seluruh semester beserta mata kuliahnya (read-only).
+  UnmodifiableListView<Semester> get semesters =>
+      UnmodifiableListView(_semesters);
+
+  /// Status sedang memuat data dari database.
+  bool get isLoading => _isLoading;
+
+  /// Pesan error jika pemuatan atau operasi database gagal.
+  String? get errorMessage => _errorMessage;
+
+  /// Bernilai true jika sedang ada error.
+  bool get hasError => _errorMessage != null;
+
+  /// Bernilai true jika belum ada data semester sama sekali.
+  bool get isEmpty => _semesters.isEmpty;
+
+  /// IPK kumulatif dari seluruh mata kuliah semua semester (null jika 0 SKS).
+  double? get ipk => GpaCalculator.calculateIpk(_semesters);
+
+  /// Total SKS kumulatif dari seluruh semester.
+  int get totalCredits => GpaCalculator.calculateCumulativeCredits(_semesters);
+
+  /// Menghitung IPS untuk satu semester tertentu (null jika semester kosong).
+  double? getIpsForSemester(Semester semester) =>
+      GpaCalculator.calculateIps(semester.courses);
+
+  /// Menghitung total SKS untuk satu semester tertentu.
+  int getCreditsForSemester(Semester semester) =>
+      GpaCalculator.calculateTotalCredits(semester.courses);
+
+  /// Mengambil IPS dari semester terakhir yang memiliki mata kuliah.
+  double? get latestSemesterIps {
+    for (var i = _semesters.length - 1; i >= 0; i--) {
+      final ips = getIpsForSemester(_semesters[i]);
+      if (ips != null) return ips;
+    }
+    return null;
+  }
+
+  /// Selisih IPS semester terakhir dibanding semester sebelumnya yang berisi
+  /// mata kuliah (positif = naik, negatif = turun, null jika < 2 semester).
+  double? get ipsTrend {
+    final ipsList = <double>[];
+    for (final semester in _semesters) {
+      final ips = getIpsForSemester(semester);
+      if (ips != null) ipsList.add(ips);
+    }
+    if (ipsList.length < 2) return null;
+    final latest = ipsList[ipsList.length - 1];
+    final previous = ipsList[ipsList.length - 2];
+    return double.parse((latest - previous).toStringAsFixed(2));
+  }
+
+  /// Batas SKS semester berikutnya berdasarkan IPS semester terakhir.
+  int? get nextSemesterMaxCredits {
+    final latestIps = latestSemesterIps;
+    if (latestIps == null) return null;
+    return GpaCalculator.getMaxCredits(latestIps);
+  }
+
+  /// Memuat seluruh data semester dan mata kuliah dari SQLite.
+  Future<void> loadSemesters() async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      _semesters = await _repository.getAllSemestersWithCourses();
+    } catch (e) {
+      _errorMessage = 'Gagal memuat data studi: $e';
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  /// Menambahkan semester baru setelah memvalidasi nama dan keunikannya.
+  Future<Semester> addSemester(String name) async {
+    final trimmedName = name.trim();
+    final validationError = InputValidator.validateSemesterName(
+      trimmedName,
+      existingNames: _semesters.map((s) => s.name),
+    );
+    if (validationError != null) {
+      throw ArgumentError(validationError);
+    }
+
+    final existsInDb = await _repository.isSemesterNameExists(trimmedName);
+    if (existsInDb) {
+      throw ArgumentError('Nama semester sudah ada, gunakan nama lain.');
+    }
+
+    final nextOrder = _semesters.isEmpty
+        ? 1
+        : _semesters.map((s) => s.orderIndex).reduce((a, b) => a > b ? a : b) +
+            1;
+
+    final inserted = await _repository.insertSemester(
+      Semester(name: trimmedName, orderIndex: nextOrder),
+    );
+    await _reloadWithoutLoadingSpinner();
+    return inserted;
+  }
+
+  /// Memperbarui nama semester yang sudah ada.
+  Future<void> updateSemester(Semester semester, String newName) async {
+    final trimmedName = newName.trim();
+    final validationError = InputValidator.validateSemesterName(
+      trimmedName,
+      existingNames: _semesters.map((s) => s.name),
+      currentName: semester.name,
+    );
+    if (validationError != null) {
+      throw ArgumentError(validationError);
+    }
+
+    final existsInDb = await _repository.isSemesterNameExists(
+      trimmedName,
+      excludeId: semester.id,
+    );
+    if (existsInDb) {
+      throw ArgumentError('Nama semester sudah ada, gunakan nama lain.');
+    }
+
+    await _repository.updateSemester(semester.copyWith(name: trimmedName));
+    await _reloadWithoutLoadingSpinner();
+  }
+
+  /// Menghapus semester beserta seluruh mata kuliahnya.
+  Future<void> deleteSemester(int semesterId) async {
+    await _repository.deleteSemester(semesterId);
+    await _reloadWithoutLoadingSpinner();
+  }
+
+  /// Memulihkan semester beserta mata kuliahnya (untuk aksi Undo).
+  Future<void> restoreSemester(Semester semester) async {
+    final restored = await _repository.insertSemester(
+      Semester(name: semester.name, orderIndex: semester.orderIndex),
+    );
+    final newSemesterId = restored.id!;
+    for (final course in semester.courses) {
+      await _repository.insertCourse(
+        Course(
+          semesterId: newSemesterId,
+          name: course.name,
+          credits: course.credits,
+          grade: course.grade,
+        ),
+      );
+    }
+    await _reloadWithoutLoadingSpinner();
+  }
+
+  /// Menambahkan mata kuliah baru ke dalam semester tertentu.
+  Future<Course> addCourse({
+    required int semesterId,
+    required String name,
+    required int credits,
+    required String grade,
+  }) async {
+    _validateCourseFields(name: name, credits: credits, grade: grade);
+
+    final inserted = await _repository.insertCourse(
+      Course(
+        semesterId: semesterId,
+        name: name.trim(),
+        credits: credits,
+        grade: grade,
+      ),
+    );
+    await _reloadWithoutLoadingSpinner();
+    return inserted;
+  }
+
+  /// Memperbarui data mata kuliah yang sudah ada.
+  Future<void> updateCourse(Course course) async {
+    _validateCourseFields(
+      name: course.name,
+      credits: course.credits,
+      grade: course.grade,
+    );
+
+    await _repository.updateCourse(course.copyWith(name: course.name.trim()));
+    await _reloadWithoutLoadingSpinner();
+  }
+
+  /// Menghapus satu mata kuliah berdasarkan ID.
+  Future<void> deleteCourse(int courseId) async {
+    await _repository.deleteCourse(courseId);
+    await _reloadWithoutLoadingSpinner();
+  }
+
+  /// Menjalankan simulasi target IPK semester depan menggunakan [GpaCalculator].
+  TargetSimulationResult simulateTarget({
+    required double targetIpk,
+    required int nextSemesterCredits,
+  }) {
+    final targetError = InputValidator.validateTargetIpk(targetIpk);
+    if (targetError != null) {
+      throw ArgumentError(targetError);
+    }
+    if (nextSemesterCredits <= 0) {
+      throw ArgumentError('SKS semester depan harus lebih dari 0.');
+    }
+
+    return GpaCalculator.simulateTargetIps(
+      currentIpk: ipk ?? 0.0,
+      completedCredits: totalCredits,
+      targetIpk: targetIpk,
+      nextSemesterCredits: nextSemesterCredits,
+    );
+  }
+
+  void _validateCourseFields({
+    required String name,
+    required int credits,
+    required String grade,
+  }) {
+    final nameError = InputValidator.validateCourseName(name);
+    if (nameError != null) throw ArgumentError(nameError);
+
+    final creditsError = InputValidator.validateCredits(credits);
+    if (creditsError != null) throw ArgumentError(creditsError);
+
+    final gradeError = InputValidator.validateGrade(grade);
+    if (gradeError != null) throw ArgumentError(gradeError);
+  }
+
+  Future<void> _reloadWithoutLoadingSpinner() async {
+    _errorMessage = null;
+    _semesters = await _repository.getAllSemestersWithCourses();
+    notifyListeners();
+  }
+}
