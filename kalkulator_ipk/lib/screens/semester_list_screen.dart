@@ -17,44 +17,56 @@ class SemesterListScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Daftar Semester'),
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showSemesterDialog(context),
-        icon: const Icon(Icons.add),
-        label: const Text('Tambah Semester'),
-      ),
-      body: Consumer<StudyProvider>(
-        builder: (context, provider, _) {
-          if (provider.isLoading) {
-            return const LoadingStateView();
-          }
-          if (provider.hasError) {
-            return ErrorStateView(
-              message: provider.errorMessage!,
-              onRetry: provider.loadSemesters,
-            );
-          }
-          if (provider.isEmpty) {
-            return EmptyStateView(
-              icon: Icons.folder_open_outlined,
-              title: 'Belum Ada Semester',
-              description:
-                  'Buat semester terlebih dahulu, misalnya "Semester 1" atau "Ganjil 2025/2026".',
-              actionLabel: 'Tambah Semester',
-              onAction: () => _showSemesterDialog(context),
-            );
-          }
+    return Consumer<StudyProvider>(
+      builder: (context, provider, _) {
+        final showFab =
+            !provider.isLoading && !provider.hasError && !provider.isEmpty;
 
-          return RefreshIndicator(
-            onRefresh: provider.loadSemesters,
-            child: ListView.separated(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-              itemCount: provider.semesters.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 12),
-              itemBuilder: (context, index) {
+        return Scaffold(
+          appBar: AppBar(
+            title: const Text('Daftar Semester'),
+          ),
+          floatingActionButton: showFab
+              ? FloatingActionButton.extended(
+                  onPressed: () => _showSemesterDialog(context),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Tambah Semester'),
+                )
+              : null,
+          body: _buildBody(context, provider),
+        );
+      },
+    );
+  }
+
+  Widget _buildBody(BuildContext context, StudyProvider provider) {
+    if (provider.isLoading) {
+      return const LoadingStateView();
+    }
+    if (provider.hasError) {
+      return ErrorStateView(
+        message: provider.errorMessage!,
+        onRetry: provider.loadSemesters,
+      );
+    }
+    if (provider.isEmpty) {
+      return EmptyStateView(
+        icon: Icons.folder_open_outlined,
+        title: 'Belum Ada Semester',
+        description:
+            'Buat semester terlebih dahulu, misalnya "Semester 1" atau "Ganjil 2025/2026".',
+        actionLabel: 'Tambah Semester',
+        onAction: () => _showSemesterDialog(context),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: provider.loadSemesters,
+      child: ListView.separated(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+        itemCount: provider.semesters.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 12),
+        itemBuilder: (context, index) {
                 final semester = provider.semesters[index];
                 final ips = provider.getIpsForSemester(semester);
                 final credits = provider.getCreditsForSemester(semester);
@@ -189,9 +201,6 @@ class SemesterListScreen extends StatelessWidget {
               },
             ),
           );
-        },
-      ),
-    );
   }
 
   Future<void> _showSemesterDialog(

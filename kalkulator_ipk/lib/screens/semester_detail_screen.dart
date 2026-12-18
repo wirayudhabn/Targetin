@@ -63,11 +63,14 @@ class SemesterDetailScreen extends StatelessWidget {
           appBar: AppBar(
             title: Text(semester.name),
           ),
-          floatingActionButton: FloatingActionButton.extended(
-            onPressed: () => _showCourseFormSheet(context, semesterId: semester.id!),
-            icon: const Icon(Icons.add),
-            label: const Text('Tambah Mata Kuliah'),
-          ),
+          floatingActionButton: semester.courses.isNotEmpty
+              ? FloatingActionButton.extended(
+                  onPressed: () =>
+                      _showCourseFormSheet(context, semesterId: semester.id!),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Tambah Mata Kuliah'),
+                )
+              : null,
           body: semester.courses.isEmpty
               ? EmptyStateView(
                   icon: Icons.menu_book_outlined,
