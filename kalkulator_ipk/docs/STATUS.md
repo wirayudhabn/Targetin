@@ -1,5 +1,5 @@
 # STATUS: jejak PRD ke kode dan tes
-Diperbarui 18 Desember 2026 (Fase 1). `flutter analyze` dan `flutter test` sudah dijalankan.
+Diperbarui 18 Desember 2026 (Fase 5). `flutter analyze` dan `flutter test` sudah dijalankan.
 
 | ID | Kebutuhan | File kode | Tes | Status |
 |----|-----------|-----------|-----|--------|
@@ -18,11 +18,15 @@ Diperbarui 18 Desember 2026 (Fase 1). `flutter analyze` dan `flutter test` sudah
 | FR-13 | Chip warna nilai | `lib/widgets/grade_chip.dart`, `lib/theme/app_theme.dart` | Tidak ada | Sesuai (tanpa tes) |
 | FR-14 | Aturan di Pengaturan | `settings_screen.dart` membaca `GradingRules` | Tidak ada | Sesuai |
 | FR-15 | Predikat kelulusan | - | - | Belum (opsional) |
+| FR-16 | Login opsional (Google, Email, Tamu) | `lib/services/auth_service.dart`, `lib/providers/auth_provider.dart`, `lib/screens/login_screen.dart` | `auth_provider_test.dart` (5 tes), `widget_test.dart` (LoginScreen) | Sesuai |
+| FR-17 | Data lokal terpisah per akun | `lib/data/database_helper.dart`, `lib/data/study_repository.dart`, `lib/providers/study_provider.dart` | `auth_provider_test.dart` (`databaseNameForAccount`) | Sesuai |
+| FR-18 | Bagian Akun di Pengaturan | `lib/screens/settings_screen.dart` (`_AccountCard`) | `flutter analyze` bersih | Sesuai |
+| FR-19 | Identitas aplikasi Targetin | `pubspec.yaml`, `AndroidManifest.xml`, `build.gradle.kts`, `MainActivity.kt`, `assets/branding/` | `widget_test.dart` (`Targetin`) | Sesuai |
 | NFR-01 | Loading/empty/error di tiap layar | `lib/widgets/state_views.dart`; cabang `isLoading`/`hasError` di 5 layar utama | Widget test (empty), tes provider (error) | Sesuai |
-| NFR-02 | Logika Dart murni | `lib/services/` tanpa impor Flutter | - | Sesuai |
+| NFR-02 | Logika Dart murni | `lib/services/grading_rules.dart`, `lib/services/gpa_calculator.dart` tanpa impor Flutter | - | Sesuai |
 | NFR-03 | Tanpa angka ajaib | `lib/services/grading_rules.dart`, `target_simulation_screen.dart` | Widget test slider SKS | Sesuai |
 | NFR-04 | `flutter analyze` bersih | - | - | Sesuai (No issues found!) |
-| NFR-05 | Tes otomatis | `test/` (27 tes) | - | Sesuai (27/27 lulus) |
+| NFR-05 | Tes otomatis | `test/` (33 tes) | - | Sesuai (33/33 lulus) |
 
 ## Pemeriksaan yang harus dijalankan pemilik (Git Bash)
 ```bash
@@ -33,4 +37,4 @@ Catat hasilnya di bawah ini.
 
 | Tanggal | analyze | test | Catatan |
 |---------|---------|------|---------|
-| 2026-12-18 | No issues found! | 27/27 passed | Fase 0 (26/26) & Fase 1 (27/27) |
+| 2026-12-18 | No issues found! | 33/33 passed | Fase 0 (26), Fase 1-3 (27), Fase 4-5 (33) |
