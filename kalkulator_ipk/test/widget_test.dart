@@ -2,9 +2,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kalkulator_ipk/data/database_helper.dart';
 import 'package:kalkulator_ipk/data/study_repository.dart';
 import 'package:kalkulator_ipk/main.dart';
+import 'package:kalkulator_ipk/providers/auth_provider.dart';
 import 'package:kalkulator_ipk/providers/study_provider.dart';
 import 'package:kalkulator_ipk/providers/theme_provider.dart';
 import 'package:kalkulator_ipk/screens/target_simulation_screen.dart';
+import 'package:kalkulator_ipk/services/auth_service.dart';
 import 'package:kalkulator_ipk/services/grading_rules.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -21,6 +23,7 @@ void main() {
     late DatabaseHelper dbHelper;
     late StudyProvider studyProvider;
     late ThemeProvider themeProvider;
+    late AuthProvider authProvider;
 
     await tester.runAsync(() async {
       dbHelper = DatabaseHelper.forTesting(
@@ -34,12 +37,16 @@ void main() {
 
       themeProvider = ThemeProvider();
       await themeProvider.loadTheme();
+
+      authProvider = AuthProvider(authService: FakeAuthService());
+      await authProvider.continueAsGuest();
     });
 
     await tester.pumpWidget(
       KalkulatorIpkApp(
         studyProvider: studyProvider,
         themeProvider: themeProvider,
+        authProvider: authProvider,
       ),
     );
     await tester.pumpAndSettle();
@@ -106,5 +113,27 @@ void main() {
     await tester.runAsync(() async {
       await dbHelper.close();
     });
+  });
+
+  testWidgets('Layar Login menampilkan opsi Google, Email, dan Mode Tamu', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final authProvider = AuthProvider(authService: FakeAuthService());
+    await tester.runAsync(() async {
+      await authProvider.initialize();
+    });
+
+    await tester.pumpWidget(
+      KalkulatorIpkApp(
+        authProvider: authProvider,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Targetin'), findsOneWidget);
+    expect(find.text('Masuk dengan Google'), findsOneWidget);
+    expect(find.text('Masuk dengan Email'), findsOneWidget);
+    expect(find.text('Lanjut tanpa akun (Mode Tamu)'), findsOneWidget);
   });
 }
