@@ -23,6 +23,9 @@ class TargetSimulationScreen extends StatefulWidget {
 }
 
 class _TargetSimulationScreenState extends State<TargetSimulationScreen> {
+  /// SKS bawaan bila batas SKS semester depan belum tersedia.
+  static const int _defaultNextCredits = 20;
+
   final _formKey = GlobalKey<FormState>();
   final _targetController = TextEditingController(text: '3,50');
   int? _nextCredits;
@@ -64,11 +67,17 @@ class _TargetSimulationScreenState extends State<TargetSimulationScreen> {
           }
 
           if (!_initializedDefaults) {
-            _nextCredits = provider.nextSemesterMaxCredits ?? 20;
+            _nextCredits =
+                provider.nextSemesterMaxCredits ?? _defaultNextCredits;
             _initializedDefaults = true;
           }
+          final maxAllowedCredits =
+              GradingRules.creditLimitRules.first.maxCredits;
           final nextCredits =
-              _nextCredits ?? provider.nextSemesterMaxCredits ?? 20;
+              (_nextCredits ??
+                      provider.nextSemesterMaxCredits ??
+                      _defaultNextCredits)
+                  .clamp(1, maxAllowedCredits);
           final parsedTarget = InputValidator.parseDecimal(_targetController.text);
           final targetError =
               InputValidator.validateTargetIpkText(_targetController.text);
@@ -168,8 +177,9 @@ class _TargetSimulationScreenState extends State<TargetSimulationScreen> {
                         Slider(
                           value: nextCredits.toDouble(),
                           min: 1,
-                          max: 24,
-                          divisions: 23,
+                          max: maxAllowedCredits.toDouble(),
+                          divisions:
+                              maxAllowedCredits > 1 ? maxAllowedCredits - 1 : null,
                           label: '$nextCredits SKS',
                           onChanged: (value) {
                             setState(() {

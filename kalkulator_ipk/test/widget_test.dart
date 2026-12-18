@@ -4,6 +4,10 @@ import 'package:kalkulator_ipk/data/study_repository.dart';
 import 'package:kalkulator_ipk/main.dart';
 import 'package:kalkulator_ipk/providers/study_provider.dart';
 import 'package:kalkulator_ipk/providers/theme_provider.dart';
+import 'package:kalkulator_ipk/screens/target_simulation_screen.dart';
+import 'package:kalkulator_ipk/services/grading_rules.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -46,6 +50,58 @@ void main() {
     expect(find.text('Semester'), findsOneWidget);
     expect(find.text('Simulasi'), findsOneWidget);
     expect(find.text('Grafik'), findsOneWidget);
+
+    await tester.runAsync(() async {
+      await dbHelper.close();
+    });
+  });
+
+  testWidgets('Slider SKS pada Simulasi membaca batas maksimum dari GradingRules', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    late DatabaseHelper dbHelper;
+    late StudyProvider studyProvider;
+    late ThemeProvider themeProvider;
+
+    await tester.runAsync(() async {
+      dbHelper = DatabaseHelper.forTesting(
+        databaseFactory: databaseFactoryFfi,
+        path: inMemoryDatabasePath,
+      );
+      studyProvider = StudyProvider(
+        repository: StudyRepository(dbHelper: dbHelper),
+      );
+      await studyProvider.loadSemesters();
+      await studyProvider.addSemester('Semester 1');
+      final semesterId = studyProvider.semesters.first.id!;
+      await studyProvider.addCourse(
+        semesterId: semesterId,
+        name: 'Algoritma',
+        credits: 3,
+        grade: 'A',
+      );
+
+      themeProvider = ThemeProvider();
+      await themeProvider.loadTheme();
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ChangeNotifierProvider<StudyProvider>.value(
+          value: studyProvider,
+          child: const TargetSimulationScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final sliders = tester.widgetList<Slider>(find.byType(Slider)).toList();
+    expect(sliders.length, 2);
+    final creditSlider = sliders[1];
+    final expectedMax = GradingRules.creditLimitRules.first.maxCredits;
+    expect(creditSlider.max, expectedMax.toDouble());
+    expect(creditSlider.divisions, expectedMax - 1);
 
     await tester.runAsync(() async {
       await dbHelper.close();
