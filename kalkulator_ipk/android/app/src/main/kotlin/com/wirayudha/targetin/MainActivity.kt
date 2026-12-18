@@ -1,4 +1,4 @@
-package com.example.kalkulator_ipk
+package com.wirayudha.targetin
 
 import io.flutter.embedding.android.FlutterActivity
 
