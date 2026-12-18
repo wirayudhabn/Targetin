@@ -5,6 +5,7 @@ import '../providers/study_provider.dart';
 import '../services/gpa_calculator.dart';
 import '../services/grading_rules.dart';
 import '../services/input_validator.dart';
+import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/state_views.dart';
 
@@ -102,19 +103,24 @@ class _TargetSimulationScreenState extends State<TargetSimulationScreen> {
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: [
-                      _SummaryItem(
-                        label: 'IPK Saat Ini',
-                        value: formatGpa(provider.ipk),
+                      Expanded(
+                        child: _SummaryItem(
+                          label: 'IPK Saat Ini',
+                          value: formatGpa(provider.ipk),
+                        ),
                       ),
-                      _SummaryItem(
-                        label: 'SKS Ditempuh',
-                        value: '${provider.totalCredits} SKS',
+                      Expanded(
+                        child: _SummaryItem(
+                          label: 'SKS Ditempuh',
+                          value: '${provider.totalCredits} SKS',
+                        ),
                       ),
-                      _SummaryItem(
-                        label: 'Batas SKS',
-                        value: '${provider.nextSemesterMaxCredits ?? '-'} SKS',
+                      Expanded(
+                        child: _SummaryItem(
+                          label: 'Batas SKS',
+                          value: '${provider.nextSemesterMaxCredits ?? '-'} SKS',
+                        ),
                       ),
                     ],
                   ),
@@ -249,63 +255,95 @@ class _SimulationResultCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     late final IconData icon;
     late final Color accentColor;
+    late final String badgeLabel;
     late final String title;
     late final String description;
+    String? highlightValue;
 
     switch (result.status) {
       case TargetSimulationStatus.achievable:
-        icon = Icons.check_circle_outline_rounded;
+        icon = Icons.track_changes_rounded;
         accentColor = colorScheme.primary;
-        title =
-            'Kamu butuh IPS minimal ${formatGpa(result.requiredIps)} di semester depan';
+        badgeLabel = 'Target Dapat Dicapai';
+        highlightValue = formatGpa(result.requiredIps);
+        title = 'IPS minimal yang dibutuhkan di semester depan';
         description =
             'Nilai dibulatkan ke atas 2 desimal agar IPS yang disarankan benar-benar cukup untuk mencapai target IPK.';
       case TargetSimulationStatus.alreadyAchieved:
         icon = Icons.celebration_outlined;
-        accentColor = const Color(0xFF16A34A);
+        accentColor = isDark ? const Color(0xFF4ADE80) : const Color(0xFF15803D);
+        badgeLabel = 'Sudah Tercapai';
         title = 'Target sudah tercapai!';
         description =
             'IPK kamu saat ini sudah memenuhi atau melampaui target yang ditentukan.';
       case TargetSimulationStatus.impossible:
         icon = Icons.warning_amber_rounded;
         accentColor = colorScheme.error;
+        badgeLabel = 'Perlu Penyesuaian';
         title = 'Target tidak mungkin dicapai dalam satu semester';
         description =
             'IPS yang dibutuhkan melebihi batas maksimum ${formatGpa(GradingRules.maxIps)}. Coba turunkan target atau tambah SKS.';
     }
 
-    return Card(
-      color: accentColor.withValues(alpha: 0.1),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: accentColor.withValues(alpha: 0.4)),
-      ),
-      child: Padding(
+    return Semantics(
+      label: '$badgeLabel. $title ${highlightValue ?? ''}',
+      child: AnimatedContainer(
+        duration: AppTheme.motionDuration(context),
+        curve: Curves.easeOutCubic,
         padding: const EdgeInsets.all(20),
-        child: Row(
+        decoration: BoxDecoration(
+          color: accentColor.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+          border: Border.all(color: accentColor.withValues(alpha: 0.4)),
+        ),
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: accentColor, size: 32),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+            Row(
+              children: [
+                Icon(icon, color: accentColor, size: 28),
+                const SizedBox(width: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: accentColor.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    badgeLabel,
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
                           color: accentColor,
                         ),
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    description,
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                ],
+                ),
+              ],
+            ),
+            if (highlightValue != null) ...[
+              const SizedBox(height: 14),
+              Text(
+                highlightValue,
+                style: Theme.of(context).textTheme.displayMedium?.copyWith(
+                      color: accentColor,
+                    ),
               ),
+            ],
+            const SizedBox(height: 8),
+            Text(
+              title,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: accentColor,
+                  ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              description,
+              style: Theme.of(context).textTheme.bodyMedium,
             ),
           ],
         ),

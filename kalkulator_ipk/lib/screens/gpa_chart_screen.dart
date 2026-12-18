@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../models/semester.dart';
 import '../providers/study_provider.dart';
 import '../services/grading_rules.dart';
+import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/state_views.dart';
 
@@ -62,6 +63,12 @@ class GpaChartScreen extends StatelessWidget {
           }
 
           final colorScheme = Theme.of(context).colorScheme;
+          final isDark = Theme.of(context).brightness == Brightness.dark;
+          final chartLineColor =
+              isDark ? colorScheme.primary : AppTheme.brandTealLarge;
+          final targetThreshold =
+              GradingRules.creditLimitRules.first.minIpsInHundredths /
+              GradingRules.scaleFactor;
           final spots = List.generate(
             points.length,
             (i) => FlSpot(i.toDouble(), points[i].ips),
@@ -98,6 +105,26 @@ class GpaChartScreen extends StatelessWidget {
                             maxX: points.length == 1
                                 ? 1
                                 : (points.length - 1).toDouble(),
+                            extraLinesData: ExtraLinesData(
+                              horizontalLines: [
+                                HorizontalLine(
+                                  y: targetThreshold,
+                                  color: colorScheme.tertiary,
+                                  strokeWidth: 1.5,
+                                  dashArray: [6, 4],
+                                  label: HorizontalLineLabel(
+                                    show: true,
+                                    alignment: Alignment.topRight,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelMedium
+                                        ?.copyWith(color: colorScheme.tertiary),
+                                    labelResolver: (_) =>
+                                        'Target ${formatGpa(targetThreshold)}',
+                                  ),
+                                ),
+                              ],
+                            ),
                             gridData: FlGridData(
                               show: true,
                               horizontalInterval: 1.0,
@@ -175,14 +202,14 @@ class GpaChartScreen extends StatelessWidget {
                                 spots: spots,
                                 isCurved: true,
                                 preventCurveOverShooting: true,
-                                color: colorScheme.primary,
+                                color: chartLineColor,
                                 barWidth: 3.5,
                                 dotData: FlDotData(
                                   show: true,
                                   getDotPainter: (spot, percent, bar, index) =>
                                       FlDotCirclePainter(
                                     radius: 5,
-                                    color: colorScheme.primary,
+                                    color: chartLineColor,
                                     strokeWidth: 2,
                                     strokeColor: colorScheme.surface,
                                   ),
@@ -193,17 +220,18 @@ class GpaChartScreen extends StatelessWidget {
                                     begin: Alignment.topCenter,
                                     end: Alignment.bottomCenter,
                                     colors: [
-                                      colorScheme.primary
-                                          .withValues(alpha: 0.28),
-                                      colorScheme.primary
-                                          .withValues(alpha: 0.02),
+                                      chartLineColor.withValues(alpha: 0.28),
+                                      chartLineColor.withValues(alpha: 0.02),
                                     ],
                                   ),
                                 ),
                               ),
                             ],
                           ),
-                          duration: const Duration(milliseconds: 500),
+                          duration: AppTheme.motionDuration(
+                            context,
+                            milliseconds: 300,
+                          ),
                           curve: Curves.easeOutCubic,
                         ),
                       ),

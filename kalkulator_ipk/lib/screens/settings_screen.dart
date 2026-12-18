@@ -37,17 +37,20 @@ class SettingsScreen extends StatelessWidget {
                 children: [
                   RadioListTile<ThemeMode>(
                     value: ThemeMode.system,
+                    secondary: const Icon(Icons.brightness_auto_outlined),
                     title: const Text('Ikuti Sistem'),
                     subtitle: const Text('Otomatis mengikuti tema perangkat'),
                   ),
                   const Divider(height: 1),
                   RadioListTile<ThemeMode>(
                     value: ThemeMode.light,
+                    secondary: const Icon(Icons.light_mode_outlined),
                     title: const Text('Mode Terang'),
                   ),
                   const Divider(height: 1),
                   RadioListTile<ThemeMode>(
                     value: ThemeMode.dark,
+                    secondary: const Icon(Icons.dark_mode_outlined),
                     title: const Text('Mode Gelap'),
                   ),
                 ],
