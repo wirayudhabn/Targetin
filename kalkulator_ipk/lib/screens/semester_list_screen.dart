@@ -339,15 +339,23 @@ class SemesterListScreen extends StatelessWidget {
                     children: [
                       Expanded(
                         child: DropdownButtonFormField<int>(
+                          isExpanded: true,
                           initialValue: startSemester,
                           decoration: const InputDecoration(
                             labelText: 'Dari',
+                            contentPadding: EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 12,
+                            ),
                           ),
                           items: List.generate(
                             14,
                             (i) => DropdownMenuItem(
                               value: i + 1,
-                              child: Text('Sem ${i + 1}'),
+                              child: Text(
+                                'Sem ${i + 1}',
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                           ),
                           onChanged: (val) {
@@ -361,18 +369,26 @@ class SemesterListScreen extends StatelessWidget {
                           },
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: DropdownButtonFormField<int>(
+                          isExpanded: true,
                           initialValue: endSemester,
                           decoration: const InputDecoration(
                             labelText: 'Sampai',
+                            contentPadding: EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 12,
+                            ),
                           ),
                           items: List.generate(
                             14,
                             (i) => DropdownMenuItem(
                               value: i + 1,
-                              child: Text('Sem ${i + 1}'),
+                              child: Text(
+                                'Sem ${i + 1}',
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                           ),
                           onChanged: (val) {
