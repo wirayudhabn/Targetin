@@ -40,14 +40,18 @@ class DashboardScreen extends StatelessWidget {
           ],
         ),
         actions: [
-          IconButton(
-            tooltip: 'Pengaturan Tema',
-            icon: const Icon(Icons.settings_outlined),
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const SettingsScreen()),
-              );
-            },
+          Semantics(
+            button: true,
+            label: 'Buka Pengaturan',
+            child: IconButton(
+              tooltip: 'Pengaturan',
+              icon: const Icon(Icons.settings_outlined),
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const SettingsScreen()),
+                );
+              },
+            ),
           ),
         ],
       ),
@@ -78,6 +82,8 @@ class DashboardScreen extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                const _GreetingHeader(),
+                const SizedBox(height: 14),
                 _HeroIpkCard(provider: provider),
                 const SizedBox(height: 16),
                 _QuickStatsRow(provider: provider),
@@ -118,6 +124,51 @@ class DashboardScreen extends StatelessWidget {
   }
 }
 
+class _GreetingHeader extends StatelessWidget {
+  const _GreetingHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Row(
+      children: [
+        Semantics(
+          label: 'Avatar profil pengguna',
+          child: CircleAvatar(
+            radius: 22,
+            backgroundColor: colorScheme.primaryContainer,
+            child: Text(
+              'M',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: colorScheme.onPrimaryContainer,
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Halo, Mahasiswa!',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              Text(
+                'Pantau IPK dan rencanakan target studimu',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _HeroIpkCard extends StatelessWidget {
   final StudyProvider provider;
 
@@ -129,28 +180,40 @@ class _HeroIpkCard extends StatelessWidget {
     final ipk = provider.ipk;
     final trend = provider.ipsTrend;
 
-    return Container(
+    return AnimatedContainer(
+      duration: AppTheme.motionDuration(context),
+      curve: Curves.easeOutCubic,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         gradient: AppTheme.heroCardGradient(brightness),
         borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: brightness == Brightness.dark ? 0.25 : 0.08),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
             children: [
               Text(
                 'IPK Kumulatif',
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: Colors.white.withValues(alpha: 0.9),
+                      color: Colors.white.withValues(alpha: 0.95),
                     ),
               ),
               if (trend != null) _TrendBadge(trend: trend),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Text(
             formatGpa(ipk),
             style: Theme.of(context).textTheme.displayMedium?.copyWith(
@@ -163,7 +226,7 @@ class _HeroIpkCard extends StatelessWidget {
                 ? 'Belum ada mata kuliah yang tercatat.'
                 : 'Dihitung dari ${provider.totalCredits} SKS pada ${provider.semesters.length} semester',
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Colors.white.withValues(alpha: 0.85),
+                  color: Colors.white.withValues(alpha: 0.92),
                 ),
           ),
         ],
@@ -186,30 +249,39 @@ class _TrendBadge extends StatelessWidget {
         : isDown
             ? Icons.trending_down_rounded
             : Icons.trending_flat_rounded;
-    final bgColor = isUp
-        ? const Color(0xFF16A34A)
+    final directionLabel = isUp
+        ? 'Naik'
         : isDown
-            ? const Color(0xFFDC2626)
-            : Colors.white24;
+            ? 'Turun'
+            : 'Stabil';
+    // Warna latar badge dipilih agar kontras teks putih tetap >= 4,5:1.
+    final bgColor = isUp
+        ? const Color(0xFF15803D)
+        : isDown
+            ? const Color(0xFFB91C1C)
+            : Colors.black.withValues(alpha: 0.28);
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 16, color: Colors.white),
-          const SizedBox(width: 4),
-          Text(
-            '${formatTrend(trend)} IPS',
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: Colors.white,
-                ),
-          ),
-        ],
+    return Semantics(
+      label: 'Tren IPS $directionLabel ${formatTrend(trend)}',
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16, color: Colors.white),
+            const SizedBox(width: 4),
+            Text(
+              '$directionLabel ${formatTrend(trend)}',
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: Colors.white,
+                  ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -225,74 +297,103 @@ class _QuickStatsRow extends StatelessWidget {
     final maxCredits = provider.nextSemesterMaxCredits;
     final latestIps = provider.latestSemesterIps;
 
-    return Row(
-      children: [
-        Expanded(
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Total SKS',
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.menu_book_outlined,
+                          size: 16,
+                          color: Theme.of(context).colorScheme.primary,
                         ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    '${provider.totalCredits} SKS',
-                    style: Theme.of(context).textTheme.headlineSmall,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'IPS Terakhir: ${formatGpa(latestIps)}',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            'Total SKS',
+                            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                ),
+                          ),
                         ),
-                  ),
-                ],
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      '${provider.totalCredits} SKS',
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'IPS Terakhir: ${formatGpa(latestIps)}',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Batas SKS Depan',
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    maxCredits == null ? '-' : '$maxCredits SKS',
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+          const SizedBox(width: 12),
+          Expanded(
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.speed_outlined,
+                          size: 16,
                           color: Theme.of(context).colorScheme.tertiary,
                         ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    maxCredits == null
-                        ? 'Isi mata kuliah dulu'
-                        : 'Berdasarkan IPS akhir',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            'Batas SKS Depan',
+                            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                ),
+                          ),
                         ),
-                  ),
-                ],
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      maxCredits == null ? '-' : '$maxCredits SKS',
+                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                            color: Theme.of(context).colorScheme.tertiary,
+                          ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      maxCredits == null
+                          ? 'Isi mata kuliah dulu'
+                          : 'Berdasarkan IPS akhir',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -313,7 +414,9 @@ class _SectionHeader extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(title, style: Theme.of(context).textTheme.titleLarge),
+        Flexible(
+          child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+        ),
         TextButton(
           onPressed: onAction,
           child: Text(actionLabel),
