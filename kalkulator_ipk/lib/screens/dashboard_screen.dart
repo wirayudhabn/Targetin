@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../models/semester.dart';
+import '../providers/auth_provider.dart';
 import '../providers/study_provider.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
@@ -130,6 +131,20 @@ class _GreetingHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    AuthProvider? auth;
+    try {
+      auth = context.watch<AuthProvider>();
+    } catch (_) {
+      auth = null;
+    }
+    final user = auth?.user;
+    final displayName = (user?.displayName?.trim().isNotEmpty == true)
+        ? user!.displayName!.trim()
+        : (user?.email?.trim().isNotEmpty == true
+            ? user!.email!.trim()
+            : 'Mahasiswa');
+    final initials = user?.initials ?? 'M';
+
     return Row(
       children: [
         Semantics(
@@ -137,13 +152,18 @@ class _GreetingHeader extends StatelessWidget {
           child: CircleAvatar(
             radius: 22,
             backgroundColor: colorScheme.primaryContainer,
-            child: Text(
-              'M',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: colorScheme.onPrimaryContainer,
-                    fontWeight: FontWeight.w700,
-                  ),
-            ),
+            backgroundImage: (user?.photoUrl != null)
+                ? NetworkImage(user!.photoUrl!)
+                : null,
+            child: (user?.photoUrl == null)
+                ? Text(
+                    initials,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          color: colorScheme.onPrimaryContainer,
+                          fontWeight: FontWeight.w700,
+                        ),
+                  )
+                : null,
           ),
         ),
         const SizedBox(width: 12),
@@ -152,8 +172,10 @@ class _GreetingHeader extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Halo, Mahasiswa!',
+                'Halo, $displayName!',
                 style: Theme.of(context).textTheme.titleMedium,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
               Text(
                 'Pantau IPK dan rencanakan target studimu',
