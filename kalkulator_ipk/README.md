@@ -78,7 +78,7 @@ lib/
 
 ## Cara Menjalankan Aplikasi
 
-Pastikan Flutter SDK (stable terbaru, Dart 3) sudah terpasang dan emulator atau perangkat Android terhubung.
+Aplikasi ini menargetkan platform **Android** saja (emulator atau perangkat Android fisik; folder `ios`, `web`, dan desktop dari template bawaan tidak didukung). Pastikan Flutter SDK (stable terbaru, Dart 3) sudah terpasang dan emulator atau perangkat Android terhubung.
 
 ```bash
 cd kalkulator_ipk
