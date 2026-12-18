@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_theme.dart';
 import 'dashboard_screen.dart';
 import 'gpa_chart_screen.dart';
 import 'semester_list_screen.dart';
@@ -31,10 +32,28 @@ class _HomeShellState extends State<HomeShell> {
       GpaChartScreen(onGoToSemesters: () => _navigateToTab(1)),
     ];
 
+    final transitionDuration = AppTheme.motionDuration(
+      context,
+      milliseconds: 220,
+    );
+
     return Scaffold(
-      body: IndexedStack(
-        index: _selectedIndex,
-        children: screens,
+      body: Stack(
+        children: [
+          for (var i = 0; i < screens.length; i++)
+            IgnorePointer(
+              ignoring: _selectedIndex != i,
+              child: AnimatedOpacity(
+                opacity: _selectedIndex == i ? 1.0 : 0.0,
+                duration: transitionDuration,
+                curve: Curves.easeOutCubic,
+                child: TickerMode(
+                  enabled: _selectedIndex == i,
+                  child: screens[i],
+                ),
+              ),
+            ),
+        ],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
