@@ -58,65 +58,131 @@ class SemesterListScreen extends StatelessWidget {
                 final semester = provider.semesters[index];
                 final ips = provider.getIpsForSemester(semester);
                 final credits = provider.getCreditsForSemester(semester);
+                final colorScheme = Theme.of(context).colorScheme;
 
-                return Card(
-                  child: ListTile(
-                    shape: RoundedRectangleBorder(
+                return Dismissible(
+                  key: ValueKey('semester_${semester.id ?? semester.name}'),
+                  direction: DismissDirection.endToStart,
+                  background: Container(
+                    alignment: Alignment.centerRight,
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    decoration: BoxDecoration(
+                      color: colorScheme.error,
                       borderRadius: BorderRadius.circular(AppTheme.cardRadius),
                     ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
-                    onTap: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => SemesterDetailScreen(
-                            semesterId: semester.id!,
-                          ),
-                        ),
-                      );
-                    },
-                    title: Text(
-                      semester.name,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    subtitle: Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(
-                        '${semester.courses.length} mata kuliah • $credits SKS • IPS ${formatGpa(ips)}',
+                    child: Semantics(
+                      label: 'Geser untuk menghapus ${semester.name}',
+                      child: Icon(
+                        Icons.delete_outline,
+                        color: colorScheme.onError,
                       ),
                     ),
-                    trailing: PopupMenuButton<String>(
-                      onSelected: (action) {
-                        if (action == 'edit') {
-                          _showSemesterDialog(context, semester: semester);
-                        } else if (action == 'delete') {
-                          _confirmAndDeleteSemester(context, provider, semester);
-                        }
+                  ),
+                  confirmDismiss: (_) => _confirmDeleteSemester(context, semester),
+                  onDismissed: (_) =>
+                      _deleteSemesterWithUndo(context, provider, semester),
+                  child: Card(
+                    child: ListTile(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 10,
+                      ),
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => SemesterDetailScreen(
+                              semesterId: semester.id!,
+                            ),
+                          ),
+                        );
                       },
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(
-                          value: 'edit',
-                          child: Row(
-                            children: [
-                              Icon(Icons.edit_outlined, size: 20),
-                              SizedBox(width: 8),
-                              Text('Ubah Nama'),
-                            ],
-                          ),
+                      title: Text(
+                        semester.name,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      subtitle: Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              '${semester.courses.length} mata kuliah • $credits SKS',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodyMedium
+                                  ?.copyWith(
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: colorScheme.primaryContainer,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                'IPS ${formatGpa(ips)}',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .labelMedium
+                                    ?.copyWith(
+                                      color: colorScheme.onPrimaryContainer,
+                                    ),
+                              ),
+                            ),
+                          ],
                         ),
-                        PopupMenuItem(
-                          value: 'delete',
-                          child: Row(
-                            children: [
-                              Icon(Icons.delete_outline, size: 20),
-                              SizedBox(width: 8),
-                              Text('Hapus'),
-                            ],
+                      ),
+                      trailing: PopupMenuButton<String>(
+                        tooltip: 'Menu semester',
+                        onSelected: (action) async {
+                          if (action == 'edit') {
+                            _showSemesterDialog(context, semester: semester);
+                          } else if (action == 'delete') {
+                            final confirmed = await _confirmDeleteSemester(
+                              context,
+                              semester,
+                            );
+                            if (confirmed && context.mounted) {
+                              await _deleteSemesterWithUndo(
+                                context,
+                                provider,
+                                semester,
+                              );
+                            }
+                          }
+                        },
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(
+                            value: 'edit',
+                            child: Row(
+                              children: [
+                                Icon(Icons.edit_outlined, size: 20),
+                                SizedBox(width: 8),
+                                Text('Ubah Nama'),
+                              ],
+                            ),
                           ),
-                        ),
-                      ],
+                          PopupMenuItem(
+                            value: 'delete',
+                            child: Row(
+                              children: [
+                                Icon(Icons.delete_outline, size: 20),
+                                SizedBox(width: 8),
+                                Text('Hapus'),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 );
@@ -223,19 +289,23 @@ class SemesterListScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _confirmAndDeleteSemester(
+  Future<bool> _confirmDeleteSemester(
     BuildContext context,
-    StudyProvider provider,
     Semester semester,
-  ) async {
-    final confirmed = await showConfirmDeleteDialog(
+  ) {
+    return showConfirmDeleteDialog(
       context: context,
       title: 'Hapus Semester?',
       message:
           'Semester "${semester.name}" beserta ${semester.courses.length} mata kuliah di dalamnya akan dihapus.',
     );
-    if (!confirmed || !context.mounted) return;
+  }
 
+  Future<void> _deleteSemesterWithUndo(
+    BuildContext context,
+    StudyProvider provider,
+    Semester semester,
+  ) async {
     await provider.deleteSemester(semester.id!);
     if (!context.mounted) return;
 

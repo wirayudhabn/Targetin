@@ -6,6 +6,7 @@ import '../models/semester.dart';
 import '../providers/study_provider.dart';
 import '../services/grading_rules.dart';
 import '../services/input_validator.dart';
+import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/confirm_delete_dialog.dart';
 import '../widgets/grade_chip.dart';
@@ -86,21 +87,55 @@ class SemesterDetailScreen extends StatelessWidget {
                       courseCount: semester.courses.length,
                     ),
                     const SizedBox(height: 16),
-                    ...semester.courses.map(
-                      (course) => Padding(
+                    ...semester.courses.map((course) {
+                      final colorScheme = Theme.of(context).colorScheme;
+                      return Padding(
                         padding: const EdgeInsets.only(bottom: 10),
-                        child: _CourseCard(
-                          course: course,
-                          onEdit: () => _showCourseFormSheet(
-                            context,
-                            semesterId: semester.id!,
-                            course: course,
+                        child: Dismissible(
+                          key: ValueKey('course_${course.id ?? course.name}'),
+                          direction: DismissDirection.endToStart,
+                          background: Container(
+                            alignment: Alignment.centerRight,
+                            padding: const EdgeInsets.symmetric(horizontal: 20),
+                            decoration: BoxDecoration(
+                              color: colorScheme.error,
+                              borderRadius:
+                                  BorderRadius.circular(AppTheme.cardRadius),
+                            ),
+                            child: Semantics(
+                              label: 'Geser untuk menghapus ${course.name}',
+                              child: Icon(
+                                Icons.delete_outline,
+                                color: colorScheme.onError,
+                              ),
+                            ),
                           ),
-                          onDelete: () =>
-                              _confirmAndDeleteCourse(context, provider, course),
+                          confirmDismiss: (_) =>
+                              _confirmDeleteCourse(context, course),
+                          onDismissed: (_) =>
+                              _deleteCourseWithUndo(context, provider, course),
+                          child: _CourseCard(
+                            course: course,
+                            onEdit: () => _showCourseFormSheet(
+                              context,
+                              semesterId: semester.id!,
+                              course: course,
+                            ),
+                            onDelete: () async {
+                              final confirmed =
+                                  await _confirmDeleteCourse(context, course);
+                              if (confirmed && context.mounted) {
+                                await _deleteCourseWithUndo(
+                                  context,
+                                  provider,
+                                  course,
+                                );
+                              }
+                            },
+                          ),
                         ),
-                      ),
-                    ),
+                      );
+                    }),
                   ],
                 ),
         );
@@ -278,19 +313,23 @@ class SemesterDetailScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _confirmAndDeleteCourse(
+  Future<bool> _confirmDeleteCourse(
     BuildContext context,
-    StudyProvider provider,
     Course course,
-  ) async {
-    final confirmed = await showConfirmDeleteDialog(
+  ) {
+    return showConfirmDeleteDialog(
       context: context,
       title: 'Hapus Mata Kuliah?',
       message:
           'Mata kuliah "${course.name}" (${course.credits} SKS, nilai ${course.grade}) akan dihapus.',
     );
-    if (!confirmed || !context.mounted) return;
+  }
 
+  Future<void> _deleteCourseWithUndo(
+    BuildContext context,
+    StudyProvider provider,
+    Course course,
+  ) async {
     await provider.deleteCourse(course.id!);
     if (!context.mounted) return;
 
@@ -411,18 +450,26 @@ class _CourseCard extends StatelessWidget {
                 ],
               ),
             ),
-            IconButton(
-              tooltip: 'Ubah',
-              icon: const Icon(Icons.edit_outlined),
-              onPressed: onEdit,
-            ),
-            IconButton(
-              tooltip: 'Hapus',
-              icon: Icon(
-                Icons.delete_outline,
-                color: Theme.of(context).colorScheme.error,
+            Semantics(
+              button: true,
+              label: 'Ubah mata kuliah ${course.name}',
+              child: IconButton(
+                tooltip: 'Ubah',
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: onEdit,
               ),
-              onPressed: onDelete,
+            ),
+            Semantics(
+              button: true,
+              label: 'Hapus mata kuliah ${course.name}',
+              child: IconButton(
+                tooltip: 'Hapus',
+                icon: Icon(
+                  Icons.delete_outline,
+                  color: Theme.of(context).colorScheme.error,
+                ),
+                onPressed: onDelete,
+              ),
             ),
           ],
         ),
