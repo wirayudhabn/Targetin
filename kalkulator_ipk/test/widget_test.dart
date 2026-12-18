@@ -133,7 +133,7 @@ void main() {
 
     expect(find.text('Targetin'), findsOneWidget);
     expect(find.text('Masuk dengan Google'), findsOneWidget);
-    expect(find.text('Masuk dengan Email'), findsOneWidget);
+    expect(find.text('Masuk'), findsOneWidget);
     expect(find.text('Lanjut tanpa akun (Mode Tamu)'), findsOneWidget);
   });
 }
