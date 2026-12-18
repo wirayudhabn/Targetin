@@ -25,6 +25,17 @@ class SemesterListScreen extends StatelessWidget {
         return Scaffold(
           appBar: AppBar(
             title: const Text('Daftar Semester'),
+            actions: [
+              Semantics(
+                button: true,
+                label: 'Buat banyak semester sekaligus',
+                child: IconButton(
+                  tooltip: 'Buat Banyak Semester',
+                  icon: const Icon(Icons.library_add_outlined),
+                  onPressed: () => _showBulkSemesterDialog(context),
+                ),
+              ),
+            ],
           ),
           floatingActionButton: showFab
               ? FloatingActionButton.extended(
@@ -289,6 +300,136 @@ class SemesterListScreen extends StatelessWidget {
                           }
                         },
                   child: Text(isSaving ? 'Menyimpan...' : 'Simpan'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Future<void> _showBulkSemesterDialog(BuildContext context) async {
+    final provider = context.read<StudyProvider>();
+    int startSemester = 1;
+    int endSemester = 4;
+    bool isSaving = false;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (dialogContext, setState) {
+            return AlertDialog(
+              title: const Text('Buat Banyak Semester'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Buat semester otomatis secara berurutan. Nama yang sudah ada akan dilewati.',
+                    style: Theme.of(dialogContext).textTheme.bodyMedium?.copyWith(
+                          color: Theme.of(dialogContext)
+                              .colorScheme
+                              .onSurfaceVariant,
+                        ),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: DropdownButtonFormField<int>(
+                          initialValue: startSemester,
+                          decoration: const InputDecoration(
+                            labelText: 'Dari',
+                          ),
+                          items: List.generate(
+                            14,
+                            (i) => DropdownMenuItem(
+                              value: i + 1,
+                              child: Text('Sem ${i + 1}'),
+                            ),
+                          ),
+                          onChanged: (val) {
+                            if (val == null) return;
+                            setState(() {
+                              startSemester = val;
+                              if (endSemester < startSemester) {
+                                endSemester = startSemester;
+                              }
+                            });
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: DropdownButtonFormField<int>(
+                          initialValue: endSemester,
+                          decoration: const InputDecoration(
+                            labelText: 'Sampai',
+                          ),
+                          items: List.generate(
+                            14,
+                            (i) => DropdownMenuItem(
+                              value: i + 1,
+                              child: Text('Sem ${i + 1}'),
+                            ),
+                          ),
+                          onChanged: (val) {
+                            if (val == null) return;
+                            setState(() {
+                              endSemester = val;
+                              if (startSemester > endSemester) {
+                                startSemester = endSemester;
+                              }
+                            });
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Akan membuat: Semester $startSemester – Semester $endSemester (${endSemester - startSemester + 1} semester)',
+                    style: Theme.of(dialogContext).textTheme.labelMedium,
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed:
+                      isSaving ? null : () => Navigator.of(dialogContext).pop(),
+                  child: const Text('Batal'),
+                ),
+                FilledButton(
+                  onPressed: isSaving
+                      ? null
+                      : () async {
+                          setState(() => isSaving = true);
+                          final names = [
+                            for (var i = startSemester; i <= endSemester; i++)
+                              'Semester $i',
+                          ];
+                          final created =
+                              await provider.addMultipleSemesters(names);
+                          if (dialogContext.mounted) {
+                            Navigator.of(dialogContext).pop();
+                          }
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context)
+                              ..hideCurrentSnackBar()
+                              ..showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    created == 0
+                                        ? 'Semua semester tersebut sudah ada.'
+                                        : '$created semester baru berhasil dibuat.',
+                                  ),
+                                ),
+                              );
+                          }
+                        },
+                  child: Text(isSaving ? 'Membuat...' : 'Buat'),
                 ),
               ],
             );

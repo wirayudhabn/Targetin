@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/study_repository.dart';
 import '../models/course.dart';
 import '../models/semester.dart';
+import '../services/bulk_import_service.dart';
 import '../services/gpa_calculator.dart';
 import '../services/grading_rules.dart';
 import '../services/input_validator.dart';
@@ -269,6 +270,94 @@ class StudyProvider extends ChangeNotifier {
   Future<void> deleteCourse(int courseId) async {
     await _repository.deleteCourse(courseId);
     await _reloadWithoutLoadingSpinner();
+  }
+
+  /// Menambahkan banyak semester sekaligus; nama yang sudah ada dilewati.
+  /// Mengembalikan jumlah semester baru yang berhasil dibuat.
+  Future<int> addMultipleSemesters(List<String> names) async {
+    var createdCount = 0;
+    for (final rawName in names) {
+      final trimmed = rawName.trim();
+      final exists = _semesters.any(
+        (s) => s.name.toLowerCase() == trimmed.toLowerCase(),
+      );
+      if (trimmed.isEmpty || exists) continue;
+      await _repository.insertSemester(
+        Semester(
+          name: trimmed,
+          orderIndex: _semesters.length + createdCount,
+        ),
+      );
+      createdCount++;
+    }
+    if (createdCount > 0) {
+      await _reloadWithoutLoadingSpinner();
+    }
+    return createdCount;
+  }
+
+  /// Menambahkan banyak mata kuliah sekaligus ke satu semester tertentu.
+  Future<int> addMultipleCourses({
+    required int semesterId,
+    required List<ParsedCourseLine> courses,
+  }) async {
+    var createdCount = 0;
+    for (final item in courses) {
+      await _repository.insertCourse(
+        Course(
+          semesterId: semesterId,
+          name: item.name,
+          credits: item.credits,
+          grade: item.grade,
+        ),
+      );
+      createdCount++;
+    }
+    if (createdCount > 0) {
+      await _reloadWithoutLoadingSpinner();
+    }
+    return createdCount;
+  }
+
+  /// Mengimpor banyak baris dari CSV (membuat semester otomatis jika belum ada).
+  Future<int> importFromCsv(List<ParsedCsvCourseLine> rows) async {
+    final semesterIdsByLowerName = <String, int>{
+      for (final s in _semesters)
+        if (s.id != null) s.name.toLowerCase(): s.id!,
+    };
+
+    var importedCourses = 0;
+    var orderCursor = _semesters.length;
+
+    for (final row in rows) {
+      final key = row.semesterName.toLowerCase();
+      var semesterId = semesterIdsByLowerName[key];
+      if (semesterId == null) {
+        final created = await _repository.insertSemester(
+          Semester(
+            name: row.semesterName,
+            orderIndex: orderCursor++,
+          ),
+        );
+        semesterId = created.id!;
+        semesterIdsByLowerName[key] = semesterId;
+      }
+
+      if (row.courseName.isNotEmpty && row.credits > 0 && row.grade.isNotEmpty) {
+        await _repository.insertCourse(
+          Course(
+            semesterId: semesterId,
+            name: row.courseName,
+            credits: row.credits,
+            grade: row.grade,
+          ),
+        );
+        importedCourses++;
+      }
+    }
+
+    await _reloadWithoutLoadingSpinner();
+    return importedCourses;
   }
 
   /// Menjalankan simulasi target IPK semester depan menggunakan [GpaCalculator].

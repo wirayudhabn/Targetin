@@ -1,8 +1,11 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
+import '../providers/study_provider.dart';
 import '../providers/theme_provider.dart';
+import '../services/bulk_import_service.dart';
 import '../services/grading_rules.dart';
 import '../utils/formatters.dart';
 import '../widgets/grade_chip.dart';
@@ -20,6 +23,12 @@ class SettingsScreen extends StatelessWidget {
       authProvider = context.watch<AuthProvider>();
     } catch (_) {
       authProvider = null;
+    }
+    StudyProvider? studyProvider;
+    try {
+      studyProvider = context.watch<StudyProvider>();
+    } catch (_) {
+      studyProvider = null;
     }
 
     return Scaffold(
@@ -127,6 +136,163 @@ class SettingsScreen extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+          if (studyProvider != null) ...[
+            const SizedBox(height: 24),
+            Text(
+              'Impor / Ekspor Data (CSV)',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            _CsvBackupCard(studyProvider: studyProvider),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _CsvBackupCard extends StatelessWidget {
+  final StudyProvider studyProvider;
+
+  const _CsvBackupCard({required this.studyProvider});
+
+  Future<void> _exportCsv(BuildContext context) async {
+    final csv = BulkImportService.exportToCsv(studyProvider.semesters);
+    await Clipboard.setData(ClipboardData(text: csv));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Data CSV disalin ke clipboard. Siap ditempel ke Excel/Catatan.'),
+        ),
+      );
+  }
+
+  Future<void> _showImportDialog(BuildContext context) async {
+    final controller = TextEditingController();
+    List<String> errors = const [];
+    bool isSaving = false;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (dialogContext, setState) {
+            return AlertDialog(
+              title: const Text('Impor Data CSV'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Tempel data CSV dengan format:\nSemester, Mata Kuliah, SKS, Nilai\nSemester yang belum ada akan dibuat otomatis.',
+                      style: Theme.of(dialogContext).textTheme.bodyMedium?.copyWith(
+                            color: Theme.of(dialogContext)
+                                .colorScheme
+                                .onSurfaceVariant,
+                          ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: controller,
+                      maxLines: 6,
+                      decoration: const InputDecoration(
+                        hintText:
+                            'Semester,Mata Kuliah,SKS,Nilai\nSemester 1,Algoritma,3,A\nSemester 1,Kalkulus,4,B+',
+                        alignLabelWithHint: true,
+                      ),
+                    ),
+                    if (errors.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      for (final err in errors.take(5))
+                        Text(
+                          '• $err',
+                          style: TextStyle(
+                            color: Theme.of(dialogContext).colorScheme.error,
+                            fontSize: 12,
+                          ),
+                        ),
+                    ],
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed:
+                      isSaving ? null : () => Navigator.of(dialogContext).pop(),
+                  child: const Text('Batal'),
+                ),
+                FilledButton(
+                  onPressed: isSaving
+                      ? null
+                      : () async {
+                          final result =
+                              BulkImportService.parseCsv(controller.text);
+                          if (result.items.isEmpty && result.errors.isEmpty) {
+                            setState(() {
+                              errors = const [
+                                'Masukkan minimal satu baris data CSV.',
+                              ];
+                            });
+                            return;
+                          }
+                          if (result.hasErrors) {
+                            setState(() {
+                              errors = result.errors;
+                            });
+                            return;
+                          }
+                          setState(() {
+                            isSaving = true;
+                            errors = const [];
+                          });
+                          final imported =
+                              await studyProvider.importFromCsv(result.items);
+                          if (dialogContext.mounted) {
+                            Navigator.of(dialogContext).pop();
+                          }
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context)
+                              ..hideCurrentSnackBar()
+                              ..showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    'Impor selesai: $imported mata kuliah ditambahkan.',
+                                  ),
+                                ),
+                              );
+                          }
+                        },
+                  child: Text(isSaving ? 'Mengimpor...' : 'Impor'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Column(
+        children: [
+          ListTile(
+            leading: const Icon(Icons.copy_all_outlined),
+            title: const Text('Ekspor ke CSV (Salin)'),
+            subtitle: const Text('Salin seluruh semester & mata kuliah ke clipboard'),
+            onTap: () => _exportCsv(context),
+          ),
+          const Divider(height: 1),
+          ListTile(
+            leading: const Icon(Icons.upload_file_outlined),
+            title: const Text('Impor dari CSV (Tempel)'),
+            subtitle: const Text('Isi banyak semester & mata kuliah sekaligus'),
+            onTap: () => _showImportDialog(context),
           ),
         ],
       ),

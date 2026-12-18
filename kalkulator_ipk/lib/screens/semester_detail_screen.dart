@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/course.dart';
 import '../models/semester.dart';
 import '../providers/study_provider.dart';
+import '../services/bulk_import_service.dart';
 import '../services/grading_rules.dart';
 import '../services/input_validator.dart';
 import '../theme/app_theme.dart';
@@ -62,6 +63,20 @@ class SemesterDetailScreen extends StatelessWidget {
         return Scaffold(
           appBar: AppBar(
             title: Text(semester.name),
+            actions: [
+              Semantics(
+                button: true,
+                label: 'Input cepat banyak mata kuliah sekaligus',
+                child: IconButton(
+                  tooltip: 'Input Cepat Multi-Baris',
+                  icon: const Icon(Icons.playlist_add_rounded),
+                  onPressed: () => _showBulkCourseSheet(
+                    context,
+                    semesterId: semester.id!,
+                  ),
+                ),
+              ),
+            ],
           ),
           floatingActionButton: semester.courses.isNotEmpty
               ? FloatingActionButton.extended(
@@ -167,6 +182,56 @@ class SemesterDetailScreen extends StatelessWidget {
     final formKey = GlobalKey<FormState>();
     String? submitError;
     bool isSaving = false;
+    int savedInSession = 0;
+
+    Future<void> saveCourse(
+      BuildContext sheetContext,
+      StateSetter setState, {
+      required bool keepOpen,
+    }) async {
+      if (!formKey.currentState!.validate()) return;
+      setState(() {
+        isSaving = true;
+        submitError = null;
+      });
+      try {
+        final credits = int.parse(creditsController.text.trim());
+        if (course == null) {
+          await provider.addCourse(
+            semesterId: semesterId,
+            name: nameController.text,
+            credits: credits,
+            grade: selectedGrade!,
+          );
+          if (keepOpen) {
+            setState(() {
+              savedInSession++;
+              isSaving = false;
+              nameController.clear();
+              creditsController.clear();
+              selectedGrade = null;
+            });
+            return;
+          }
+        } else {
+          await provider.updateCourse(
+            course.copyWith(
+              name: nameController.text,
+              credits: credits,
+              grade: selectedGrade!,
+            ),
+          );
+        }
+        if (sheetContext.mounted) {
+          Navigator.of(sheetContext).pop();
+        }
+      } catch (e) {
+        setState(() {
+          isSaving = false;
+          submitError = e.toString();
+        });
+      }
+    }
 
     await showModalBottomSheet<void>(
       context: context,
@@ -246,7 +311,32 @@ class SemesterDetailScreen extends StatelessWidget {
                           ),
                         ),
                       ],
+                      if (savedInSession > 0) ...[
+                        const SizedBox(height: 12),
+                        Text(
+                          '$savedInSession mata kuliah tersimpan. Silakan tambah berikutnya.',
+                          style: TextStyle(
+                            color: Theme.of(sheetContext).colorScheme.primary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 20),
+                      if (course == null) ...[
+                        FilledButton(
+                          onPressed: isSaving
+                              ? null
+                              : () => saveCourse(
+                                    sheetContext,
+                                    setState,
+                                    keepOpen: true,
+                                  ),
+                          child: Text(
+                            isSaving ? 'Menyimpan...' : 'Simpan & Tambah Lagi',
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                      ],
                       Row(
                         children: [
                           Expanded(
@@ -259,54 +349,176 @@ class SemesterDetailScreen extends StatelessWidget {
                           ),
                           const SizedBox(width: 12),
                           Expanded(
-                            child: FilledButton(
+                            child: FilledButton.tonal(
                               onPressed: isSaving
                                   ? null
-                                  : () async {
-                                      if (!formKey.currentState!.validate()) {
-                                        return;
-                                      }
-                                      setState(() {
-                                        isSaving = true;
-                                        submitError = null;
-                                      });
-                                      try {
-                                        final credits = int.parse(
-                                          creditsController.text.trim(),
-                                        );
-                                        if (course == null) {
-                                          await provider.addCourse(
-                                            semesterId: semesterId,
-                                            name: nameController.text,
-                                            credits: credits,
-                                            grade: selectedGrade!,
-                                          );
-                                        } else {
-                                          await provider.updateCourse(
-                                            course.copyWith(
-                                              name: nameController.text,
-                                              credits: credits,
-                                              grade: selectedGrade!,
-                                            ),
-                                          );
-                                        }
-                                        if (sheetContext.mounted) {
-                                          Navigator.of(sheetContext).pop();
-                                        }
-                                      } catch (e) {
-                                        setState(() {
-                                          isSaving = false;
-                                          submitError = e.toString();
-                                        });
-                                      }
-                                    },
-                              child: Text(isSaving ? 'Menyimpan...' : 'Simpan'),
+                                  : () => saveCourse(
+                                        sheetContext,
+                                        setState,
+                                        keepOpen: false,
+                                      ),
+                              child: Text(
+                                isSaving
+                                    ? 'Menyimpan...'
+                                    : (course == null ? 'Simpan & Tutup' : 'Simpan'),
+                              ),
                             ),
                           ),
                         ],
                       ),
                     ],
                   ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Future<void> _showBulkCourseSheet(
+    BuildContext context, {
+    required int semesterId,
+  }) async {
+    final provider = context.read<StudyProvider>();
+    final controller = TextEditingController();
+    List<String> errors = const [];
+    bool isSaving = false;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (sheetContext, setState) {
+            final bottomInset = MediaQuery.of(sheetContext).viewInsets.bottom;
+            return Padding(
+              padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + bottomInset),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Input Cepat Multi-Baris',
+                      style: Theme.of(sheetContext).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Tempel satu mata kuliah per baris dengan format:\nNama, SKS, Nilai (mendukung koma, titik koma, atau tab Excel).',
+                      style: Theme.of(sheetContext).textTheme.bodyMedium?.copyWith(
+                            color: Theme.of(sheetContext).colorScheme.onSurfaceVariant,
+                          ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: controller,
+                      maxLines: 6,
+                      decoration: const InputDecoration(
+                        hintText:
+                            'Algoritma, 3, A\nBasis Data, 3, B+\nKalkulus, 4, B',
+                        alignLabelWithHint: true,
+                      ),
+                    ),
+                    if (errors.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: Theme.of(sheetContext)
+                              .colorScheme
+                              .error
+                              .withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: errors
+                              .take(5)
+                              .map(
+                                (err) => Text(
+                                  '• $err',
+                                  style: TextStyle(
+                                    color:
+                                        Theme.of(sheetContext).colorScheme.error,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: isSaving
+                                ? null
+                                : () => Navigator.of(sheetContext).pop(),
+                            child: const Text('Batal'),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: FilledButton(
+                            onPressed: isSaving
+                                ? null
+                                : () async {
+                                    final result =
+                                        BulkImportService.parseCourseLines(
+                                      controller.text,
+                                    );
+                                    if (result.items.isEmpty &&
+                                        result.errors.isEmpty) {
+                                      setState(() {
+                                        errors = const [
+                                          'Masukkan minimal satu baris mata kuliah.',
+                                        ];
+                                      });
+                                      return;
+                                    }
+                                    if (result.hasErrors) {
+                                      setState(() {
+                                        errors = result.errors;
+                                      });
+                                      return;
+                                    }
+                                    setState(() {
+                                      isSaving = true;
+                                      errors = const [];
+                                    });
+                                    final added = await provider.addMultipleCourses(
+                                      semesterId: semesterId,
+                                      courses: result.items,
+                                    );
+                                    if (sheetContext.mounted) {
+                                      Navigator.of(sheetContext).pop();
+                                    }
+                                    if (context.mounted) {
+                                      ScaffoldMessenger.of(context)
+                                        ..hideCurrentSnackBar()
+                                        ..showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              '$added mata kuliah berhasil ditambahkan.',
+                                            ),
+                                          ),
+                                        );
+                                    }
+                                  },
+                            child: Text(isSaving ? 'Menyimpan...' : 'Tambahkan'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
             );
