@@ -2,7 +2,7 @@
 description: Tahap 1, bangun logika murni dan unit test sampai hijau
 ---
 
-1. Baca .agent/rules/uas-flutter.md dan pastikan proyek Flutter sudah dibuat
+1. Baca .agents/rules/uas-flutter.md dan pastikan proyek Flutter sudah dibuat
    (jika belum, jalankan `flutter create` dengan nama paket kalkulator_ipk).
 2. Buat lib/services/grading_rules.dart berisi bobot nilai, tabel batas SKS,
    jumlah desimal, dan IPS maksimum.
