@@ -17,8 +17,11 @@ class AppTheme {
   AppTheme._();
 
   // Token warna utama (Education Teal + Amber Accent)
-  static const Color _lightPrimary = Color(0xFF0D9488);
-  static const Color _lightSecondary = Color(0xFF0F766E);
+  // #0F766E dipakai untuk primary agar teks putih di atasnya mencapai rasio kontras 5,47:1 (>= 4,5:1).
+  // #0D9488 dipertahankan khusus untuk elemen besar (garis grafik, ikon besar, judul tebal).
+  static const Color _lightPrimary = Color(0xFF0F766E);
+  static const Color _lightSecondary = Color(0xFF115E59);
+  static const Color brandTealLarge = Color(0xFF0D9488);
   static const Color _lightTertiary = Color(0xFFD97706);
   static const Color _lightSurface = Color(0xFFF4FBF9);
   static const Color _lightCard = Color(0xFFFFFFFF);
@@ -42,6 +45,13 @@ class AppTheme {
 
   static const double cardRadius = 16;
   static const double chipRadius = 10;
+
+  /// Mengembalikan durasi animasi standar (200-300 ms) dan menghormati pengaturan
+  /// "kurangi animasi" dari sistem agar tetap nyaman bagi pengguna sensitif gerak.
+  static Duration motionDuration(BuildContext context, {int milliseconds = 250}) {
+    final disableAnimations = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    return disableAnimations ? Duration.zero : Duration(milliseconds: milliseconds);
+  }
 
   /// Mengembalikan pasangan warna latar & teks untuk chip nilai huruf.
   static GradeChipColors gradeChipColors(String grade, Brightness brightness) {
@@ -121,7 +131,7 @@ class AppTheme {
     }
   }
 
-  /// Gradasi untuk kartu hero IPK pada Dashboard.
+  /// Gradasi untuk kartu hero IPK pada Dashboard (kontras putih >= 5,47:1).
   static LinearGradient heroCardGradient(Brightness brightness) {
     if (brightness == Brightness.dark) {
       return const LinearGradient(
@@ -259,6 +269,16 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          minimumSize: const Size(48, 48),
+        ),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(
+          minimumSize: const Size(48, 48),
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
