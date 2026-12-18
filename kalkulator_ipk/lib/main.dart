@@ -36,7 +36,7 @@ class KalkulatorIpkApp extends StatelessWidget {
       child: Consumer<ThemeProvider>(
         builder: (context, theme, _) {
           return MaterialApp(
-            title: 'Kalkulator IPK dan Rencana Studi',
+            title: 'Targetin',
             debugShowCheckedModeBanner: false,
             theme: AppTheme.lightTheme,
             darkTheme: AppTheme.darkTheme,

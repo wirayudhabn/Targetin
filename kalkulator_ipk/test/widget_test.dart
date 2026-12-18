@@ -44,7 +44,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Kalkulator IPK'), findsOneWidget);
+    expect(find.text('Targetin'), findsOneWidget);
     expect(find.text('Belum Ada Data Studi'), findsOneWidget);
     expect(find.text('Beranda'), findsOneWidget);
     expect(find.text('Semester'), findsOneWidget);

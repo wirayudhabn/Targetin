@@ -23,7 +23,22 @@ class DashboardScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Kalkulator IPK'),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.asset(
+                'assets/branding/targetin-logo-512.png',
+                width: 28,
+                height: 28,
+                semanticLabel: 'Logo Targetin',
+              ),
+            ),
+            const SizedBox(width: 10),
+            const Text('Targetin'),
+          ],
+        ),
         actions: [
           IconButton(
             tooltip: 'Pengaturan Tema',
