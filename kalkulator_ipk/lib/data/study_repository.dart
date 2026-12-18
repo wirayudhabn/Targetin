@@ -12,6 +12,9 @@ class StudyRepository {
   StudyRepository({DatabaseHelper? dbHelper})
       : _dbHelper = dbHelper ?? DatabaseHelper.instance;
 
+  /// Mengganti database lokal saat akun pengguna berubah.
+  Future<void> switchAccount(String? uid) => _dbHelper.switchAccount(uid);
+
   /// Mengambil seluruh semester beserta daftar mata kuliahnya, diurutkan
   /// berdasarkan `order_index` lalu `id`.
   Future<List<Semester>> getAllSemestersWithCourses() async {

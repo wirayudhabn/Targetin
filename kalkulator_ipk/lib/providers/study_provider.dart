@@ -17,8 +17,20 @@ class StudyProvider extends ChangeNotifier {
   bool _isLoading = false;
   String? _errorMessage;
 
+  String? _activeUid;
+  bool _hasSyncedAccount = false;
+
   StudyProvider({StudyRepository? repository})
       : _repository = repository ?? StudyRepository();
+
+  /// Memastikan data yang dimuat berasal dari database lokal milik akun aktif.
+  Future<void> syncAccount(String? uid) async {
+    if (_hasSyncedAccount && _activeUid == uid) return;
+    _hasSyncedAccount = true;
+    _activeUid = uid;
+    await _repository.switchAccount(uid);
+    await loadSemesters();
+  }
 
   /// Daftar seluruh semester beserta mata kuliahnya (read-only).
   UnmodifiableListView<Semester> get semesters =>
@@ -82,6 +94,7 @@ class StudyProvider extends ChangeNotifier {
 
   /// Memuat seluruh data semester dan mata kuliah dari SQLite.
   Future<void> loadSemesters() async {
+    _hasSyncedAccount = true;
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
