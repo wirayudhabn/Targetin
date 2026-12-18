@@ -8,6 +8,7 @@ import 'package:kalkulator_ipk/providers/theme_provider.dart';
 import 'package:kalkulator_ipk/screens/target_simulation_screen.dart';
 import 'package:kalkulator_ipk/services/auth_service.dart';
 import 'package:kalkulator_ipk/services/grading_rules.dart';
+import 'package:kalkulator_ipk/widgets/targetin_splash_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -47,6 +48,7 @@ void main() {
         studyProvider: studyProvider,
         themeProvider: themeProvider,
         authProvider: authProvider,
+        showSplash: false,
       ),
     );
     await tester.pumpAndSettle();
@@ -127,6 +129,7 @@ void main() {
     await tester.pumpWidget(
       KalkulatorIpkApp(
         authProvider: authProvider,
+        showSplash: false,
       ),
     );
     await tester.pumpAndSettle();
@@ -135,5 +138,25 @@ void main() {
     expect(find.text('Masuk dengan Google'), findsOneWidget);
     expect(find.text('Masuk'), findsOneWidget);
     expect(find.text('Lanjut tanpa akun (Mode Tamu)'), findsOneWidget);
+  });
+
+  testWidgets('Splash screen Targetin menjalankan animasi lalu memanggil onFinished', (
+    WidgetTester tester,
+  ) async {
+    var finished = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TargetinSplashScreen(
+          onFinished: () => finished = true,
+        ),
+      ),
+    );
+
+    expect(find.text('Targetin'), findsOneWidget);
+    expect(find.text('Kalkulator IPK & Rencana Studi'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 1700));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(finished, isTrue);
   });
 }

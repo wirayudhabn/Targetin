@@ -1,21 +1,27 @@
 import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/study_repository.dart';
 import '../models/course.dart';
 import '../models/semester.dart';
 import '../services/gpa_calculator.dart';
+import '../services/grading_rules.dart';
 import '../services/input_validator.dart';
 
 /// State management utama berbasis ChangeNotifier (Provider) untuk data
 /// semester, mata kuliah, perhitungan IPS/IPK, dan status UI.
 class StudyProvider extends ChangeNotifier {
+  static const String _targetIpkKeyPrefix = 'target_ipk';
+  static const double defaultTargetIpk = 3.50;
+
   final StudyRepository _repository;
 
   List<Semester> _semesters = [];
   bool _isLoading = false;
   String? _errorMessage;
+  double _targetIpk = defaultTargetIpk;
 
   String? _activeUid;
   bool _hasSyncedAccount = false;
@@ -50,6 +56,35 @@ class StudyProvider extends ChangeNotifier {
 
   /// IPK kumulatif dari seluruh mata kuliah semua semester (null jika 0 SKS).
   double? get ipk => GpaCalculator.calculateIpk(_semesters);
+
+  /// Target IPK pribadi pengguna (disimpan di shared_preferences per akun).
+  double get targetIpk => _targetIpk;
+
+  /// Rasio pencapaian IPK saat ini terhadap [targetIpk] dalam rentang 0.0 - 1.0.
+  double get targetIpkProgress {
+    final current = ipk;
+    if (current == null || _targetIpk <= 0) return 0.0;
+    return (current / _targetIpk).clamp(0.0, 1.0);
+  }
+
+  /// Menyimpan target IPK pribadi baru ke shared_preferences.
+  Future<void> setTargetIpk(double value) async {
+    final clamped = value.clamp(0.0, GradingRules.maxIps);
+    _targetIpk = double.parse(clamped.toStringAsFixed(GradingRules.decimalPlaces));
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setDouble(_targetIpkKey(), _targetIpk);
+    } catch (_) {
+      // Abaikan jika penyimpanan lokal sementara tidak tersedia (misal pada tes tertentu).
+    }
+  }
+
+  String _targetIpkKey() {
+    final uid = _activeUid;
+    if (uid == null || uid.trim().isEmpty) return _targetIpkKeyPrefix;
+    return '${_targetIpkKeyPrefix}_$uid';
+  }
 
   /// Total SKS kumulatif dari seluruh semester.
   int get totalCredits => GpaCalculator.calculateCumulativeCredits(_semesters);
@@ -101,6 +136,17 @@ class StudyProvider extends ChangeNotifier {
 
     try {
       _semesters = await _repository.getAllSemestersWithCourses();
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final savedTarget = prefs.getDouble(_targetIpkKey());
+        if (savedTarget != null) {
+          _targetIpk = savedTarget.clamp(0.0, GradingRules.maxIps);
+        } else {
+          _targetIpk = defaultTargetIpk;
+        }
+      } catch (_) {
+        // Tetap pakai target default bila SharedPreferences belum siap.
+      }
     } catch (e) {
       _errorMessage = 'Gagal memuat data studi: $e';
     } finally {

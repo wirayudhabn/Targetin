@@ -9,6 +9,7 @@ import 'screens/home_shell.dart';
 import 'screens/login_screen.dart';
 import 'theme/app_theme.dart';
 import 'widgets/state_views.dart';
+import 'widgets/targetin_splash_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -21,27 +22,49 @@ Future<void> main() async {
 }
 
 /// Root widget aplikasi Targetin (Kalkulator IPK dan Rencana Studi).
-class KalkulatorIpkApp extends StatelessWidget {
+class KalkulatorIpkApp extends StatefulWidget {
   final StudyProvider? studyProvider;
   final ThemeProvider? themeProvider;
   final AuthProvider? authProvider;
+  final bool showSplash;
 
   const KalkulatorIpkApp({
     super.key,
     this.studyProvider,
     this.themeProvider,
     this.authProvider,
+    this.showSplash = true,
   });
+
+  @override
+  State<KalkulatorIpkApp> createState() => _KalkulatorIpkAppState();
+}
+
+class _KalkulatorIpkAppState extends State<KalkulatorIpkApp> {
+  late bool _showingSplash;
+
+  @override
+  void initState() {
+    super.initState();
+    _showingSplash = widget.showSplash;
+  }
+
+  void _finishSplash() {
+    if (!mounted || !_showingSplash) return;
+    setState(() {
+      _showingSplash = false;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider<AuthProvider>(
-          create: (_) => authProvider ?? (AuthProvider()..initialize()),
+          create: (_) => widget.authProvider ?? (AuthProvider()..initialize()),
         ),
         ChangeNotifierProxyProvider<AuthProvider, StudyProvider>(
-          create: (_) => studyProvider ?? StudyProvider(),
+          create: (_) => widget.studyProvider ?? StudyProvider(),
           update: (_, auth, study) {
             final provider = study ?? StudyProvider();
             if (auth.isAuthenticated || auth.isGuest) {
@@ -51,7 +74,7 @@ class KalkulatorIpkApp extends StatelessWidget {
           },
         ),
         ChangeNotifierProvider<ThemeProvider>(
-          create: (_) => themeProvider ?? (ThemeProvider()..loadTheme()),
+          create: (_) => widget.themeProvider ?? (ThemeProvider()..loadTheme()),
         ),
       ],
       child: Consumer<ThemeProvider>(
@@ -62,7 +85,17 @@ class KalkulatorIpkApp extends StatelessWidget {
             theme: AppTheme.lightTheme,
             darkTheme: AppTheme.darkTheme,
             themeMode: theme.themeMode,
-            home: const _AuthGate(),
+            home: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 400),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              child: _showingSplash
+                  ? TargetinSplashScreen(
+                      key: const ValueKey('splash'),
+                      onFinished: _finishSplash,
+                    )
+                  : const _AuthGate(key: ValueKey('auth_gate')),
+            ),
           );
         },
       ),
@@ -71,7 +104,7 @@ class KalkulatorIpkApp extends StatelessWidget {
 }
 
 class _AuthGate extends StatelessWidget {
-  const _AuthGate();
+  const _AuthGate({super.key});
 
   @override
   Widget build(BuildContext context) {

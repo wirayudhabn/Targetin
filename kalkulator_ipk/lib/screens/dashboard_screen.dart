@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../models/semester.dart';
 import '../providers/study_provider.dart';
+import '../services/input_validator.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/state_views.dart';
@@ -181,6 +182,143 @@ class _HeroIpkCard extends StatelessWidget {
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   color: Colors.white.withValues(alpha: 0.92),
                 ),
+          ),
+          const SizedBox(height: 16),
+          _TargetProgressBar(provider: provider),
+        ],
+      ),
+    );
+  }
+}
+
+class _TargetProgressBar extends StatelessWidget {
+  final StudyProvider provider;
+
+  const _TargetProgressBar({required this.provider});
+
+  Future<void> _editTargetIpk(BuildContext context) async {
+    final controller = TextEditingController(
+      text: formatGpa(provider.targetIpk),
+    );
+    final formKey = GlobalKey<FormState>();
+
+    final newTarget = await showDialog<double>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Ubah Target IPK'),
+        content: Form(
+          key: formKey,
+          child: TextFormField(
+            controller: controller,
+            autofocus: true,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(
+              labelText: 'Target IPK (0,00 - 4,00)',
+              hintText: 'Contoh: 3,75',
+            ),
+            validator: InputValidator.validateTargetIpkText,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (!formKey.currentState!.validate()) return;
+              final parsed = InputValidator.parseDecimal(controller.text);
+              Navigator.of(dialogContext).pop(parsed);
+            },
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+
+    if (newTarget != null) {
+      await provider.setTargetIpk(newTarget);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final progress = provider.targetIpkProgress;
+    final percent = (progress * 100).round();
+    final isReached =
+        provider.ipk != null && provider.ipk! >= provider.targetIpk;
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.flag_rounded,
+                size: 16,
+                color: Color(0xFFFBBF24),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Target IPK: ${formatGpa(provider.targetIpk)}',
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: Colors.white,
+                      ),
+                ),
+              ),
+              Text(
+                isReached ? 'Tercapai!' : '$percent%',
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: const Color(0xFFFDE68A),
+                    ),
+              ),
+              const SizedBox(width: 4),
+              Semantics(
+                button: true,
+                label: 'Ubah target IPK',
+                child: InkWell(
+                  onTap: () => _editTargetIpk(context),
+                  borderRadius: BorderRadius.circular(16),
+                  child: const Padding(
+                    padding: EdgeInsets.all(4),
+                    child: Icon(
+                      Icons.edit_outlined,
+                      size: 16,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Semantics(
+            label: 'Progres menuju target IPK $percent persen',
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: TweenAnimationBuilder<double>(
+                tween: Tween<double>(begin: 0.0, end: progress),
+                duration: AppTheme.motionDuration(context, milliseconds: 450),
+                curve: Curves.easeOutCubic,
+                builder: (context, value, _) {
+                  return LinearProgressIndicator(
+                    value: value,
+                    minHeight: 8,
+                    backgroundColor: Colors.white.withValues(alpha: 0.24),
+                    valueColor: const AlwaysStoppedAnimation<Color>(
+                      Color(0xFFFBBF24),
+                    ),
+                  );
+                },
+              ),
+            ),
           ),
         ],
       ),
