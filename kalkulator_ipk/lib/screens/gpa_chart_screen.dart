@@ -13,17 +13,12 @@ import '../widgets/state_views.dart';
 class GpaChartScreen extends StatelessWidget {
   final VoidCallback? onGoToSemesters;
 
-  const GpaChartScreen({
-    super.key,
-    this.onGoToSemesters,
-  });
+  const GpaChartScreen({super.key, this.onGoToSemesters});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Grafik IPS'),
-      ),
+      appBar: AppBar(title: const Text('Grafik IPS')),
       body: Consumer<StudyProvider>(
         builder: (context, provider, _) {
           if (provider.isLoading) {
@@ -32,7 +27,7 @@ class GpaChartScreen extends StatelessWidget {
           if (provider.hasError) {
             return ErrorStateView(
               message: provider.errorMessage!,
-              onRetry: provider.loadSemesters,
+              onRetry: provider.retryLoad,
             );
           }
 
@@ -54,21 +49,22 @@ class GpaChartScreen extends StatelessWidget {
             return EmptyStateView(
               icon: Icons.show_chart_rounded,
               title: 'Belum Ada Data Grafik',
-              description:
-                  'Tambahkan mata kuliah pada semester untuk melihat grafik perkembangan IPS per semester.',
-              actionLabel:
-                  onGoToSemesters != null ? 'Buka Daftar Semester' : null,
+              description: 'Tambahkan mata kuliah pada semester untuk melihat grafik perkembangan IPS per semester.',
+              actionLabel: onGoToSemesters != null
+                  ? 'Buka Daftar Semester'
+                  : null,
               onAction: onGoToSemesters,
             );
           }
 
           final colorScheme = Theme.of(context).colorScheme;
           final isDark = Theme.of(context).brightness == Brightness.dark;
-          final chartLineColor =
-              isDark ? colorScheme.primary : AppTheme.brandTealLarge;
+          final chartLineColor = isDark
+              ? colorScheme.primary
+              : AppTheme.brandTealLarge;
+          final firstCreditRule = GradingRules.creditLimitRules.first;
           final targetThreshold =
-              GradingRules.creditLimitRules.first.minIpsInHundredths /
-              GradingRules.scaleFactor;
+              firstCreditRule.minIpsInHundredths / GradingRules.scaleFactor;
           final spots = List.generate(
             points.length,
             (i) => FlSpot(i.toDouble(), points[i].ips),
@@ -90,9 +86,8 @@ class GpaChartScreen extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         'IPK Kumulatif saat ini: ${formatGpa(provider.ipk)}',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                            ),
+                        style: Theme.of(context).textTheme.bodyMedium
+                            ?.copyWith(color: colorScheme.onSurfaceVariant),
                       ),
                       const SizedBox(height: 24),
                       SizedBox(
@@ -120,7 +115,7 @@ class GpaChartScreen extends StatelessWidget {
                                         .labelMedium
                                         ?.copyWith(color: colorScheme.tertiary),
                                     labelResolver: (_) =>
-                                        'Target ${formatGpa(targetThreshold)}',
+                                        'Ambang ${firstCreditRule.maxCredits} SKS: ${formatGpa(targetThreshold)}',
                                   ),
                                 ),
                               ],
@@ -208,11 +203,11 @@ class GpaChartScreen extends StatelessWidget {
                                   show: true,
                                   getDotPainter: (spot, percent, bar, index) =>
                                       FlDotCirclePainter(
-                                    radius: 5,
-                                    color: chartLineColor,
-                                    strokeWidth: 2,
-                                    strokeColor: colorScheme.surface,
-                                  ),
+                                        radius: 5,
+                                        color: chartLineColor,
+                                        strokeWidth: 2,
+                                        strokeColor: colorScheme.surface,
+                                      ),
                                 ),
                                 belowBarData: BarAreaData(
                                   show: true,
@@ -260,9 +255,8 @@ class GpaChartScreen extends StatelessWidget {
                       subtitle: Text('${item.credits} SKS'),
                       trailing: Text(
                         formatGpa(item.ips),
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              color: colorScheme.primary,
-                            ),
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(color: colorScheme.primary),
                       ),
                     ),
                   ),

@@ -21,16 +21,19 @@ Kalkulus\t4\tB
       expect(result.items[2].credits, 4);
     });
 
-    test('parseCourseLines melaporkan error untuk format atau nilai tidak valid', () {
-      const input = '''
+    test(
+      'parseCourseLines melaporkan error untuk format atau nilai tidak valid',
+      () {
+        const input = '''
 Baris salah format
 Matematika, 9, A
 Fisika, 3, Z
 ''';
-      final result = BulkImportService.parseCourseLines(input);
-      expect(result.items, isEmpty);
-      expect(result.errors.length, 3);
-    });
+        final result = BulkImportService.parseCourseLines(input);
+        expect(result.items, isEmpty);
+        expect(result.errors.length, 3);
+      },
+    );
 
     test('exportToCsv dan parseCsv dapat melakukan round-trip data', () {
       final semesters = [
@@ -39,8 +42,20 @@ Fisika, 3, Z
           name: 'Semester 1',
           orderIndex: 0,
           courses: const [
-            Course(id: 1, semesterId: 1, name: 'Algoritma', credits: 3, grade: 'A'),
-            Course(id: 2, semesterId: 1, name: 'Basis Data', credits: 3, grade: 'B+'),
+            Course(
+              id: 1,
+              semesterId: 1,
+              name: 'Algoritma',
+              credits: 3,
+              grade: 'A',
+            ),
+            Course(
+              id: 2,
+              semesterId: 1,
+              name: 'Basis Data',
+              credits: 3,
+              grade: 'B+',
+            ),
           ],
         ),
         const Semester(id: 2, name: 'Semester 2', orderIndex: 1, courses: []),
@@ -55,6 +70,31 @@ Fisika, 3, Z
       expect(parsed.items[0].courseName, 'Algoritma');
       expect(parsed.items[2].semesterName, 'Semester 2');
       expect(parsed.items[2].courseName, isEmpty);
+    });
+
+    test('parseCsv mempertahankan koma, kutip, dan baris baru dalam nama', () {
+      const csv =
+          'Semester,Mata Kuliah,SKS,Nilai\n'
+          '"Semester, Khusus","Algoritma ""Lanjut""\n'
+          'Praktikum",3,A';
+
+      final parsed = BulkImportService.parseCsv(csv);
+
+      expect(parsed.hasErrors, isFalse);
+      expect(parsed.items.single.semesterName, 'Semester, Khusus');
+      expect(parsed.items.single.courseName, 'Algoritma "Lanjut"\nPraktikum');
+    });
+
+    test('parseCsv melewati baris kosong dan mendukung titik koma', () {
+      const csv =
+          '\n\nSemester;Mata Kuliah;SKS;Nilai\n'
+          'Semester 1;Algoritma;3;A';
+
+      final parsed = BulkImportService.parseCsv(csv);
+
+      expect(parsed.hasErrors, isFalse);
+      expect(parsed.items.single.semesterName, 'Semester 1');
+      expect(parsed.items.single.courseName, 'Algoritma');
     });
   });
 }

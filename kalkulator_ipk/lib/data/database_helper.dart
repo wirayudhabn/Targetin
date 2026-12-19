@@ -20,6 +20,7 @@ class DatabaseHelper {
   final String? _customPath;
   String _activeDatabaseName = databaseName;
   Database? _database;
+  Future<void> _switchQueue = Future<void>.value();
 
   /// Menentukan nama file database berdasarkan `uid` akun.
   /// Mode tamu (`uid == null`) memakai database lama (`kalkulator_ipk.db`).
@@ -33,22 +34,27 @@ class DatabaseHelper {
 
   /// Mengganti koneksi database lokal sesuai akun yang aktif.
   Future<void> switchAccount(String? uid) async {
-    final nextName = databaseNameForAccount(uid);
-    if (_activeDatabaseName == nextName) return;
-    await close();
-    _activeDatabaseName = nextName;
+    final operation = _switchQueue.then((_) async {
+      final nextName = databaseNameForAccount(uid);
+      if (_activeDatabaseName == nextName) return;
+      await close();
+      _activeDatabaseName = nextName;
+    });
+    _switchQueue = operation.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    await operation;
   }
 
-  DatabaseHelper._internal()
-      : _customFactory = null,
-        _customPath = null;
+  DatabaseHelper._internal() : _customFactory = null, _customPath = null;
 
   /// Konstruktor khusus untuk pengujian (misalnya memakai database in-memory).
   DatabaseHelper.forTesting({
     required DatabaseFactory databaseFactory,
     String path = inMemoryDatabasePath,
-  })  : _customFactory = databaseFactory,
-        _customPath = path;
+  }) : _customFactory = databaseFactory,
+       _customPath = path;
 
   /// Mengambil instance database yang sudah terbuka, atau membukanya jika belum.
   Future<Database> get database async {

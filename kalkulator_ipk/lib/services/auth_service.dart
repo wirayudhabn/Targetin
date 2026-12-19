@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart' as fb;
 import 'package:google_sign_in/google_sign_in.dart';
 
@@ -78,8 +80,8 @@ class FirebaseAuthService implements AuthService {
   FirebaseAuthService({
     fb.FirebaseAuth? firebaseAuth,
     GoogleSignIn? googleSignIn,
-  })  : _firebaseAuth = firebaseAuth ?? fb.FirebaseAuth.instance,
-        _googleSignIn = googleSignIn ?? GoogleSignIn.instance;
+  }) : _firebaseAuth = firebaseAuth ?? fb.FirebaseAuth.instance,
+       _googleSignIn = googleSignIn ?? GoogleSignIn.instance;
 
   Future<void> _ensureGoogleInitialized() async {
     if (_googleInitialized) return;
@@ -195,10 +197,13 @@ class FirebaseAuthService implements AuthService {
 
   @override
   Future<void> signOut() async {
-    if (_googleInitialized) {
-      await _googleSignIn.signOut();
+    try {
+      if (_googleInitialized) {
+        await _googleSignIn.signOut();
+      }
+    } finally {
+      await _firebaseAuth.signOut();
     }
-    await _firebaseAuth.signOut();
   }
 
   AuthException _mapFirebaseError(fb.FirebaseAuthException e) {
@@ -235,17 +240,62 @@ class FirebaseAuthService implements AuthService {
   }
 }
 
+/// Layanan autentikasi aman ketika konfigurasi Firebase tidak tersedia.
+class UnavailableAuthService implements AuthService {
+  const UnavailableAuthService();
+
+  @override
+  Stream<AuthUser?> get authStateChanges => Stream<AuthUser?>.value(null);
+
+  @override
+  AuthUser? get currentUser => null;
+
+  AuthException get _unavailableError => const AuthException(
+    AuthFailureReason.failed,
+    'Autentikasi belum dikonfigurasi. Gunakan Mode Tamu untuk melanjutkan.',
+  );
+
+  @override
+  Future<AuthUser?> signInWithGoogle() async {
+    throw _unavailableError;
+  }
+
+  @override
+  Future<AuthUser> signInWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    throw _unavailableError;
+  }
+
+  @override
+  Future<AuthUser> registerWithEmail({
+    required String email,
+    required String password,
+    String? displayName,
+  }) async {
+    throw _unavailableError;
+  }
+
+  @override
+  Future<void> signOut() async {}
+}
+
 /// Implementasi palsu [AuthService] untuk unit test dan widget test tanpa
 /// memerlukan koneksi Firebase.
 class FakeAuthService implements AuthService {
+  final StreamController<AuthUser?> _authStateController =
+      StreamController<AuthUser?>.broadcast();
   AuthUser? _user;
   bool shouldCancelGoogle = false;
   AuthException? nextError;
+  Exception? signOutError;
+  bool clearUserBeforeSignOutError = false;
 
   FakeAuthService({AuthUser? initialUser}) : _user = initialUser;
 
   @override
-  Stream<AuthUser?> get authStateChanges => Stream<AuthUser?>.value(_user);
+  Stream<AuthUser?> get authStateChanges => _authStateController.stream;
 
   @override
   AuthUser? get currentUser => _user;
@@ -265,6 +315,7 @@ class FakeAuthService implements AuthService {
       email: 'mahasiswa@gmail.com',
       displayName: 'Mahasiswa Targetin',
     );
+    _authStateController.add(_user);
     return _user;
   }
 
@@ -283,6 +334,7 @@ class FakeAuthService implements AuthService {
       email: email.trim(),
       displayName: email.split('@').first,
     );
+    _authStateController.add(_user);
     return _user!;
   }
 
@@ -304,11 +356,24 @@ class FakeAuthService implements AuthService {
           ? displayName!.trim()
           : email.split('@').first,
     );
+    _authStateController.add(_user);
     return _user!;
   }
 
   @override
   Future<void> signOut() async {
+    if (signOutError != null) {
+      if (clearUserBeforeSignOutError) {
+        _user = null;
+      }
+      throw signOutError!;
+    }
     _user = null;
+    _authStateController.add(null);
+  }
+
+  void emitAuthState(AuthUser? user) {
+    _user = user;
+    _authStateController.add(user);
   }
 }

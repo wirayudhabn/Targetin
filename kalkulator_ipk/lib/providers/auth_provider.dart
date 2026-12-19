@@ -1,16 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/auth_service.dart';
 
 /// Status autentikasi aplikasi untuk menentukan gerbang Login vs Beranda.
-enum AuthStatus {
-  loading,
-  unauthenticated,
-  authenticated,
-  guest,
-  error,
-}
+enum AuthStatus { loading, unauthenticated, authenticated, guest, error }
 
 /// Mengelola status login (Google, Email/Password, atau Tamu) dan menyimpan
 /// preferensi mode tamu di SharedPreferences.
@@ -18,19 +14,21 @@ class AuthProvider extends ChangeNotifier {
   static const String _guestModeKey = 'auth_guest_mode';
 
   final AuthService _authService;
+  StreamSubscription<AuthUser?>? _authStateSubscription;
 
   AuthStatus _status = AuthStatus.loading;
   AuthUser? _user;
   String? _errorMessage;
 
   AuthProvider({AuthService? authService})
-      : _authService = authService ?? FirebaseAuthService();
+    : _authService = authService ?? FirebaseAuthService();
 
   AuthStatus get status => _status;
   AuthUser? get user => _user;
   String? get errorMessage => _errorMessage;
   bool get isLoading => _status == AuthStatus.loading;
-  bool get isAuthenticated => _status == AuthStatus.authenticated && _user != null;
+  bool get isAuthenticated =>
+      _status == AuthStatus.authenticated && _user != null;
   bool get isGuest => _status == AuthStatus.guest;
 
   /// Kunci unik untuk memisahkan file SQLite lokal per akun (`uid`) atau tamu (`null`).
@@ -39,10 +37,21 @@ class AuthProvider extends ChangeNotifier {
   /// Memuat status sesi terakhir (akun aktif atau mode tamu).
   Future<void> initialize() async {
     _status = AuthStatus.loading;
+    _user = null;
     _errorMessage = null;
     notifyListeners();
 
     try {
+      await _authStateSubscription?.cancel();
+      _authStateSubscription = _authService.authStateChanges.listen(
+        _handleAuthStateChange,
+        onError: (_) {
+          _user = null;
+          _status = AuthStatus.unauthenticated;
+          _errorMessage = null;
+          notifyListeners();
+        },
+      );
       final current = _authService.currentUser;
       if (current != null) {
         _user = current;
@@ -53,7 +62,21 @@ class AuthProvider extends ChangeNotifier {
         _status = isGuestSaved ? AuthStatus.guest : AuthStatus.unauthenticated;
       }
     } catch (_) {
+      _user = null;
       _status = AuthStatus.unauthenticated;
+    }
+    notifyListeners();
+  }
+
+  void _handleAuthStateChange(AuthUser? user) {
+    if (user != null) {
+      _user = user;
+      _status = AuthStatus.authenticated;
+      _errorMessage = null;
+    } else if (_status != AuthStatus.guest) {
+      _user = null;
+      _status = AuthStatus.unauthenticated;
+      _errorMessage = null;
     }
     notifyListeners();
   }
@@ -159,10 +182,16 @@ class AuthProvider extends ChangeNotifier {
   /// Melanjutkan sebagai tamu (offline, memakai database lokal bawaan).
   Future<void> continueAsGuest() async {
     _errorMessage = null;
-    await _setGuestFlag(true);
-    _user = null;
-    _status = AuthStatus.guest;
-    notifyListeners();
+    try {
+      await _setGuestFlag(true);
+      _user = null;
+      _status = AuthStatus.guest;
+      notifyListeners();
+    } catch (e) {
+      _status = AuthStatus.error;
+      _errorMessage = 'Gagal menyimpan Mode Tamu: $e';
+      notifyListeners();
+    }
   }
 
   /// Keluar dari akun aktif atau mode tamu dan kembali ke layar masuk.
@@ -171,12 +200,35 @@ class AuthProvider extends ChangeNotifier {
     _errorMessage = null;
     notifyListeners();
 
+    Object? signOutError;
     try {
       await _authService.signOut();
-    } catch (_) {
-      // Tetap lanjut bersihkan sesi lokal agar pengguna tidak terjebak.
+    } catch (e) {
+      signOutError = e;
     }
-    await _setGuestFlag(false);
+    try {
+      await _setGuestFlag(false);
+    } catch (e) {
+      _errorMessage = 'Sesi dibersihkan, tetapi preferensi gagal disimpan: $e';
+    }
+    if (signOutError != null) {
+      try {
+        if (_authService.currentUser == null) {
+          _user = null;
+          _status = AuthStatus.unauthenticated;
+          _errorMessage =
+              'Akun berhasil keluar, tetapi sesi Google belum dibersihkan.';
+          notifyListeners();
+          return;
+        }
+      } catch (_) {
+        // Pertahankan status error jika sesi Firebase tidak dapat diperiksa.
+      }
+      _status = AuthStatus.error;
+      _errorMessage = 'Gagal keluar dari akun: $signOutError';
+      notifyListeners();
+      return;
+    }
     _user = null;
     _status = AuthStatus.unauthenticated;
     notifyListeners();
@@ -193,6 +245,15 @@ class AuthProvider extends ChangeNotifier {
 
   Future<void> _setGuestFlag(bool value) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_guestModeKey, value);
+    final saved = await prefs.setBool(_guestModeKey, value);
+    if (!saved) {
+      throw Exception('SharedPreferences gagal menyimpan preferensi akun.');
+    }
+  }
+
+  @override
+  void dispose() {
+    _authStateSubscription?.cancel();
+    super.dispose();
   }
 }

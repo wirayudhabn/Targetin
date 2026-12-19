@@ -26,17 +26,34 @@ class StudyProvider extends ChangeNotifier {
 
   String? _activeUid;
   bool _hasSyncedAccount = false;
+  int _loadGeneration = 0;
 
   StudyProvider({StudyRepository? repository})
-      : _repository = repository ?? StudyRepository();
+    : _repository = repository ?? StudyRepository();
 
   /// Memastikan data yang dimuat berasal dari database lokal milik akun aktif.
   Future<void> syncAccount(String? uid) async {
     if (_hasSyncedAccount && _activeUid == uid) return;
-    _hasSyncedAccount = true;
+
+    final generation = ++_loadGeneration;
     _activeUid = uid;
-    await _repository.switchAccount(uid);
-    await loadSemesters();
+    _semesters = [];
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      await _repository.switchAccount(uid);
+      if (generation != _loadGeneration) return;
+      _hasSyncedAccount = true;
+      await _loadSemesters(generation);
+    } catch (e) {
+      if (generation != _loadGeneration) return;
+      _hasSyncedAccount = false;
+      _errorMessage = 'Gagal memuat data studi: $e';
+      _isLoading = false;
+      notifyListeners();
+    }
   }
 
   /// Daftar seluruh semester beserta mata kuliahnya (read-only).
@@ -70,14 +87,22 @@ class StudyProvider extends ChangeNotifier {
 
   /// Menyimpan target IPK pribadi baru ke shared_preferences.
   Future<void> setTargetIpk(double value) async {
+    final previousTarget = _targetIpk;
     final clamped = value.clamp(0.0, GradingRules.maxIps);
-    _targetIpk = double.parse(clamped.toStringAsFixed(GradingRules.decimalPlaces));
+    _targetIpk = double.parse(
+      clamped.toStringAsFixed(GradingRules.decimalPlaces),
+    );
     notifyListeners();
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setDouble(_targetIpkKey(), _targetIpk);
-    } catch (_) {
-      // Abaikan jika penyimpanan lokal sementara tidak tersedia (misal pada tes tertentu).
+      final saved = await prefs.setDouble(_targetIpkKey(), _targetIpk);
+      if (!saved) {
+        throw Exception('SharedPreferences gagal menyimpan target.');
+      }
+    } catch (e) {
+      _targetIpk = previousTarget;
+      notifyListeners();
+      throw Exception('Gagal menyimpan target IPK: $e');
     }
   }
 
@@ -130,13 +155,29 @@ class StudyProvider extends ChangeNotifier {
 
   /// Memuat seluruh data semester dan mata kuliah dari SQLite.
   Future<void> loadSemesters() async {
-    _hasSyncedAccount = true;
+    final generation = ++_loadGeneration;
+    await _loadSemesters(generation);
+  }
+
+  /// Memuat ulang dengan sinkronisasi akun bila proses sebelumnya gagal.
+  Future<void> retryLoad() async {
+    if (!_hasSyncedAccount) {
+      await syncAccount(_activeUid);
+      return;
+    }
+    await loadSemesters();
+  }
+
+  Future<void> _loadSemesters(int generation) async {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
 
     try {
-      _semesters = await _repository.getAllSemestersWithCourses();
+      final semesters = await _repository.getAllSemestersWithCourses();
+      if (generation != _loadGeneration) return;
+      _semesters = semesters;
+      _hasSyncedAccount = true;
       try {
         final prefs = await SharedPreferences.getInstance();
         final savedTarget = prefs.getDouble(_targetIpkKey());
@@ -149,10 +190,14 @@ class StudyProvider extends ChangeNotifier {
         // Tetap pakai target default bila SharedPreferences belum siap.
       }
     } catch (e) {
+      if (generation != _loadGeneration) return;
+      _hasSyncedAccount = false;
       _errorMessage = 'Gagal memuat data studi: $e';
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      if (generation == _loadGeneration) {
+        _isLoading = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -175,7 +220,7 @@ class StudyProvider extends ChangeNotifier {
     final nextOrder = _semesters.isEmpty
         ? 1
         : _semesters.map((s) => s.orderIndex).reduce((a, b) => a > b ? a : b) +
-            1;
+              1;
 
     final inserted = await _repository.insertSemester(
       Semester(name: trimmedName, orderIndex: nextOrder),
@@ -216,20 +261,24 @@ class StudyProvider extends ChangeNotifier {
 
   /// Memulihkan semester beserta mata kuliahnya (untuk aksi Undo).
   Future<void> restoreSemester(Semester semester) async {
-    final restored = await _repository.insertSemester(
-      Semester(name: semester.name, orderIndex: semester.orderIndex),
-    );
-    final newSemesterId = restored.id!;
-    for (final course in semester.courses) {
-      await _repository.insertCourse(
-        Course(
-          semesterId: newSemesterId,
-          name: course.name,
-          credits: course.credits,
-          grade: course.grade,
-        ),
+    await _repository.transaction((transaction) async {
+      final restored = await _repository.insertSemester(
+        Semester(name: semester.name, orderIndex: semester.orderIndex),
+        executor: transaction,
       );
-    }
+      final newSemesterId = restored.id!;
+      for (final course in semester.courses) {
+        await _repository.insertCourse(
+          Course(
+            semesterId: newSemesterId,
+            name: course.name,
+            credits: course.credits,
+            grade: course.grade,
+          ),
+          executor: transaction,
+        );
+      }
+    });
     await _reloadWithoutLoadingSpinner();
   }
 
@@ -275,21 +324,22 @@ class StudyProvider extends ChangeNotifier {
   /// Menambahkan banyak semester sekaligus; nama yang sudah ada dilewati.
   /// Mengembalikan jumlah semester baru yang berhasil dibuat.
   Future<int> addMultipleSemesters(List<String> names) async {
-    var createdCount = 0;
-    for (final rawName in names) {
-      final trimmed = rawName.trim();
-      final exists = _semesters.any(
-        (s) => s.name.toLowerCase() == trimmed.toLowerCase(),
-      );
-      if (trimmed.isEmpty || exists) continue;
-      await _repository.insertSemester(
-        Semester(
-          name: trimmed,
-          orderIndex: _semesters.length + createdCount,
-        ),
-      );
-      createdCount++;
-    }
+    final createdCount = await _repository.transaction((transaction) async {
+      var count = 0;
+      for (final rawName in names) {
+        final trimmed = rawName.trim();
+        final exists = _semesters.any(
+          (s) => s.name.toLowerCase() == trimmed.toLowerCase(),
+        );
+        if (trimmed.isEmpty || exists) continue;
+        await _repository.insertSemester(
+          Semester(name: trimmed, orderIndex: _semesters.length + count),
+          executor: transaction,
+        );
+        count++;
+      }
+      return count;
+    });
     if (createdCount > 0) {
       await _reloadWithoutLoadingSpinner();
     }
@@ -301,18 +351,22 @@ class StudyProvider extends ChangeNotifier {
     required int semesterId,
     required List<ParsedCourseLine> courses,
   }) async {
-    var createdCount = 0;
-    for (final item in courses) {
-      await _repository.insertCourse(
-        Course(
-          semesterId: semesterId,
-          name: item.name,
-          credits: item.credits,
-          grade: item.grade,
-        ),
-      );
-      createdCount++;
-    }
+    final createdCount = await _repository.transaction((transaction) async {
+      var count = 0;
+      for (final item in courses) {
+        await _repository.insertCourse(
+          Course(
+            semesterId: semesterId,
+            name: item.name,
+            credits: item.credits,
+            grade: item.grade,
+          ),
+          executor: transaction,
+        );
+        count++;
+      }
+      return count;
+    });
     if (createdCount > 0) {
       await _reloadWithoutLoadingSpinner();
     }
@@ -326,35 +380,39 @@ class StudyProvider extends ChangeNotifier {
         if (s.id != null) s.name.toLowerCase(): s.id!,
     };
 
-    var importedCourses = 0;
-    var orderCursor = _semesters.length;
+    final importedCourses = await _repository.transaction((transaction) async {
+      var count = 0;
+      var orderCursor = _semesters.length;
 
-    for (final row in rows) {
-      final key = row.semesterName.toLowerCase();
-      var semesterId = semesterIdsByLowerName[key];
-      if (semesterId == null) {
-        final created = await _repository.insertSemester(
-          Semester(
-            name: row.semesterName,
-            orderIndex: orderCursor++,
-          ),
-        );
-        semesterId = created.id!;
-        semesterIdsByLowerName[key] = semesterId;
-      }
+      for (final row in rows) {
+        final key = row.semesterName.toLowerCase();
+        var semesterId = semesterIdsByLowerName[key];
+        if (semesterId == null) {
+          final created = await _repository.insertSemester(
+            Semester(name: row.semesterName, orderIndex: orderCursor++),
+            executor: transaction,
+          );
+          semesterId = created.id!;
+          semesterIdsByLowerName[key] = semesterId;
+        }
 
-      if (row.courseName.isNotEmpty && row.credits > 0 && row.grade.isNotEmpty) {
-        await _repository.insertCourse(
-          Course(
-            semesterId: semesterId,
-            name: row.courseName,
-            credits: row.credits,
-            grade: row.grade,
-          ),
-        );
-        importedCourses++;
+        if (row.courseName.isNotEmpty &&
+            row.credits > 0 &&
+            row.grade.isNotEmpty) {
+          await _repository.insertCourse(
+            Course(
+              semesterId: semesterId,
+              name: row.courseName,
+              credits: row.credits,
+              grade: row.grade,
+            ),
+            executor: transaction,
+          );
+          count++;
+        }
       }
-    }
+      return count;
+    });
 
     await _reloadWithoutLoadingSpinner();
     return importedCourses;

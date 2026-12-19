@@ -88,6 +88,13 @@ Aplikasi ini menargetkan platform **Android** saja (emulator atau perangkat Andr
 File `android/app/google-services.json` **tidak disertakan di repositori publik** demi keamanan. Untuk mengaktifkan login Google/Email di perangkat Anda:
 1. Buat proyek di Firebase Console, tambahkan aplikasi Android dengan `applicationId` `com.wirayudha.targetin`.
 2. Daftarkan SHA-1 debug perangkat Anda dan aktifkan provider **Google** serta **Email/Password** di menu **Authentication**.
+   Untuk APK release, daftar juga SHA-1 keystore release dengan:
+
+   ```bash
+   keytool -list -v -keystore android/app/release-keystore.jks -alias targetin-release
+   ```
+
+   Setelah menambahkan SHA-1 release, unduh ulang `google-services.json` agar OAuth client release tercatat.
 3. Unduh `google-services.json` ke `kalkulator_ipk/android/app/google-services.json`.
 
 ```bash
@@ -118,6 +125,23 @@ flutter test
 ## Build APK Release
 
 Untuk membangun file APK versi rilis Android:
+
+1. Buat keystore release sendiri dan jangan commit keystore atau password:
+
+```bash
+keytool -genkeypair -v -keystore android/app/release-keystore.jks -storetype JKS -alias targetin-release -keyalg RSA -keysize 2048 -validity 10000
+```
+
+2. Buat `android/key.properties` (file ini diabaikan Git):
+
+```properties
+storePassword=<password-keystore>
+keyPassword=<password-key>
+keyAlias=targetin-release
+storeFile=app/release-keystore.jks
+```
+
+3. Bangun APK:
 
 ```bash
 cd kalkulator_ipk

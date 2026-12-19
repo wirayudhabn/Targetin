@@ -1,24 +1,39 @@
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:sqflite/sqflite.dart';
+import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 
 import 'providers/auth_provider.dart';
 import 'providers/study_provider.dart';
 import 'providers/theme_provider.dart';
 import 'screens/home_shell.dart';
 import 'screens/login_screen.dart';
+import 'services/auth_service.dart';
 import 'theme/app_theme.dart';
 import 'widgets/state_views.dart';
 import 'widgets/targetin_splash_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  var firebaseAvailable = true;
+  if (kIsWeb) {
+    databaseFactory = databaseFactoryFfiWeb;
+  }
   try {
     await Firebase.initializeApp();
-  } catch (_) {
+  } catch (e) {
+    firebaseAvailable = false;
     // Jika google-services.json belum terpasang, aplikasi tetap bisa masuk Mode Tamu.
+    debugPrint('Firebase initialization failed: $e');
   }
-  runApp(const KalkulatorIpkApp());
+  AuthProvider? authProvider;
+  if (!firebaseAvailable) {
+    authProvider = AuthProvider(authService: const UnavailableAuthService());
+    authProvider.initialize();
+  }
+  runApp(KalkulatorIpkApp(authProvider: authProvider));
 }
 
 /// Root widget aplikasi Targetin (Kalkulator IPK dan Rencana Studi).
@@ -73,28 +88,44 @@ class _KalkulatorIpkAppState extends State<KalkulatorIpkApp> {
             return provider;
           },
         ),
-        ChangeNotifierProvider<ThemeProvider>(
-          create: (_) => widget.themeProvider ?? (ThemeProvider()..loadTheme()),
-        ),
+        widget.themeProvider != null
+            ? ChangeNotifierProvider<ThemeProvider>.value(
+                value: widget.themeProvider!,
+              )
+            : ChangeNotifierProvider<ThemeProvider>(
+                create: (_) => ThemeProvider()..loadTheme(),
+              ),
       ],
       child: Consumer<ThemeProvider>(
         builder: (context, theme, _) {
+          final platformBrightness = MediaQuery.platformBrightnessOf(context);
+          final effectiveTheme =
+              theme.themeMode == ThemeMode.dark ||
+                  (theme.themeMode == ThemeMode.system &&
+                      platformBrightness == Brightness.dark)
+              ? AppTheme.darkTheme
+              : AppTheme.lightTheme;
           return MaterialApp(
             title: 'Targetin',
             debugShowCheckedModeBanner: false,
             theme: AppTheme.lightTheme,
             darkTheme: AppTheme.darkTheme,
             themeMode: theme.themeMode,
-            home: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 400),
-              switchInCurve: Curves.easeOutCubic,
-              switchOutCurve: Curves.easeInCubic,
-              child: _showingSplash
-                  ? TargetinSplashScreen(
-                      key: const ValueKey('splash'),
-                      onFinished: _finishSplash,
-                    )
-                  : const _AuthGate(key: ValueKey('auth_gate')),
+            home: Theme(
+              data: effectiveTheme,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 400),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                child: _showingSplash
+                    ? TargetinSplashScreen(
+                        key: const ValueKey('splash'),
+                        onFinished: _finishSplash,
+                      )
+                    : _AuthGate(
+                        key: ValueKey('auth_gate_${theme.themeMode.name}'),
+                      ),
+              ),
             ),
           );
         },

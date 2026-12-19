@@ -1,5 +1,5 @@
 # STATUS: jejak PRD ke kode dan tes
-Diperbarui 18 Desember 2026 (Fase 5). `flutter analyze` dan `flutter test` sudah dijalankan.
+Diperbarui 19 Desember 2026. `flutter analyze`, `flutter test`, dan build Android/Web sudah dijalankan.
 
 | ID | Kebutuhan | File kode | Tes | Status |
 |----|-----------|-----------|-----|--------|
@@ -17,7 +17,7 @@ Diperbarui 18 Desember 2026 (Fase 5). `flutter analyze` dan `flutter test` sudah
 | FR-12 | Persistensi + cascade | `lib/data/database_helper.dart` | CRUD; cascade; status error saat DB gagal | Sesuai |
 | FR-13 | Chip warna nilai | `lib/widgets/grade_chip.dart`, `lib/theme/app_theme.dart` | Tidak ada | Sesuai (tanpa tes) |
 | FR-14 | Aturan di Pengaturan | `settings_screen.dart` membaca `GradingRules` | Tidak ada | Sesuai |
-| FR-15 | Predikat kelulusan | - | - | Belum (opsional) |
+| FR-15 | Predikat kelulusan | `lib/services/grading_rules.dart` (`predicateRules`, `getPredicate`), `lib/screens/dashboard_screen.dart` | `predicate_test.dart` (2 tes) | Sesuai |
 | FR-16 | Login opsional (Google, Email, Tamu) | `lib/services/auth_service.dart`, `lib/providers/auth_provider.dart`, `lib/screens/login_screen.dart` | `auth_provider_test.dart` (5 tes), `widget_test.dart` (LoginScreen) | Sesuai |
 | FR-17 | Data lokal terpisah per akun | `lib/data/database_helper.dart`, `lib/data/study_repository.dart`, `lib/providers/study_provider.dart` | `auth_provider_test.dart` (`databaseNameForAccount`) | Sesuai |
 | FR-18 | Bagian Akun di Pengaturan | `lib/screens/settings_screen.dart` (`_AccountCard`) | `flutter analyze` bersih | Sesuai |
@@ -26,7 +26,7 @@ Diperbarui 18 Desember 2026 (Fase 5). `flutter analyze` dan `flutter test` sudah
 | NFR-02 | Logika Dart murni | `lib/services/grading_rules.dart`, `lib/services/gpa_calculator.dart` tanpa impor Flutter | - | Sesuai |
 | NFR-03 | Tanpa angka ajaib | `lib/services/grading_rules.dart`, `target_simulation_screen.dart` | Widget test slider SKS | Sesuai |
 | NFR-04 | `flutter analyze` bersih | - | - | Sesuai (No issues found!) |
-| NFR-05 | Tes otomatis | `test/` (33 tes) | - | Sesuai (33/33 lulus) |
+| NFR-05 | Tes otomatis | `test/` (50 tes) | - | Sesuai (50/50 lulus) |
 
 ## Pemeriksaan yang harus dijalankan pemilik (Git Bash)
 ```bash
@@ -37,4 +37,4 @@ Catat hasilnya di bawah ini.
 
 | Tanggal | analyze | test | Catatan |
 |---------|---------|------|---------|
-| 2026-12-18 | No issues found! | 33/33 passed | Fase 0 (26), Fase 1-3 (27), Fase 4-5 (33) |
+| 2026-12-19 | No issues found! | 50/50 passed | Analisis penuh, build debug/release Android, dan build Web |

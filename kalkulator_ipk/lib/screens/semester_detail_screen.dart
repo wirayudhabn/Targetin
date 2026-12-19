@@ -15,13 +15,41 @@ import '../widgets/state_views.dart';
 
 /// Layar Detail Semester yang menampilkan ringkasan IPS, daftar mata kuliah,
 /// serta form tambah/edit mata kuliah dengan validasi lengkap.
-class SemesterDetailScreen extends StatelessWidget {
+class SemesterDetailScreen extends StatefulWidget {
   final int semesterId;
 
-  const SemesterDetailScreen({
-    super.key,
-    required this.semesterId,
-  });
+  const SemesterDetailScreen({super.key, required this.semesterId});
+
+  @override
+  State<SemesterDetailScreen> createState() => _SemesterDetailScreenState();
+}
+
+class _SemesterDetailScreenState extends State<SemesterDetailScreen> {
+  final _searchController = TextEditingController();
+  String _searchQuery = '';
+  String? _gradeFilter; // null = semua, 'RETAKE' = C/D/E, atau huruf nilai
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  List<Course> _filterCourses(List<Course> courses) {
+    final query = _searchQuery.trim().toLowerCase();
+    return courses.where((course) {
+      final matchesSearch =
+          query.isEmpty || course.name.toLowerCase().contains(query);
+      if (!matchesSearch) return false;
+      if (_gradeFilter == null) return true;
+      if (_gradeFilter == 'RETAKE') {
+        return course.grade == 'C' ||
+            course.grade == 'D' ||
+            course.grade == 'E';
+      }
+      return course.grade == _gradeFilter;
+    }).toList();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -38,12 +66,12 @@ class SemesterDetailScreen extends StatelessWidget {
             appBar: AppBar(title: const Text('Detail Semester')),
             body: ErrorStateView(
               message: provider.errorMessage!,
-              onRetry: provider.loadSemesters,
+              onRetry: provider.retryLoad,
             ),
           );
         }
 
-        final semester = _findSemester(provider.semesters, semesterId);
+        final semester = _findSemester(provider.semesters, widget.semesterId);
         if (semester == null) {
           return Scaffold(
             appBar: AppBar(title: const Text('Detail Semester')),
@@ -59,6 +87,7 @@ class SemesterDetailScreen extends StatelessWidget {
 
         final ips = provider.getIpsForSemester(semester);
         final credits = provider.getCreditsForSemester(semester);
+        final filteredCourses = _filterCourses(semester.courses);
 
         return Scaffold(
           appBar: AppBar(
@@ -70,10 +99,8 @@ class SemesterDetailScreen extends StatelessWidget {
                 child: IconButton(
                   tooltip: 'Input Cepat Multi-Baris',
                   icon: const Icon(Icons.playlist_add_rounded),
-                  onPressed: () => _showBulkCourseSheet(
-                    context,
-                    semesterId: semester.id!,
-                  ),
+                  onPressed: () =>
+                      _showBulkCourseSheet(context, semesterId: semester.id!),
                 ),
               ),
             ],
@@ -90,8 +117,7 @@ class SemesterDetailScreen extends StatelessWidget {
               ? EmptyStateView(
                   icon: Icons.menu_book_outlined,
                   title: 'Belum Ada Mata Kuliah',
-                  description:
-                      'Tambahkan mata kuliah beserta SKS dan nilai huruf untuk menghitung IPS semester ini.',
+                  description: 'Tambahkan mata kuliah beserta SKS dan nilai huruf untuk menghitung IPS semester ini.',
                   actionLabel: 'Tambah Mata Kuliah',
                   onAction: () =>
                       _showCourseFormSheet(context, semesterId: semester.id!),
@@ -105,7 +131,78 @@ class SemesterDetailScreen extends StatelessWidget {
                       courseCount: semester.courses.length,
                     ),
                     const SizedBox(height: 16),
-                    ...semester.courses.map((course) {
+                    TextField(
+                      controller: _searchController,
+                      onChanged: (value) {
+                        setState(() => _searchQuery = value);
+                      },
+                      decoration: InputDecoration(
+                        hintText: 'Cari nama mata kuliah...',
+                        prefixIcon: const Icon(Icons.search_rounded),
+                        suffixIcon: _searchQuery.isNotEmpty
+                            ? IconButton(
+                                tooltip: 'Hapus pencarian',
+                                icon: const Icon(Icons.close_rounded),
+                                onPressed: () {
+                                  _searchController.clear();
+                                  setState(() => _searchQuery = '');
+                                },
+                              )
+                            : null,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          FilterChip(
+                            label: const Text('Semua'),
+                            selected: _gradeFilter == null,
+                            onSelected: (_) =>
+                                setState(() => _gradeFilter = null),
+                          ),
+                          const SizedBox(width: 8),
+                          FilterChip(
+                            label: const Text('Perlu Diulang (C/D/E)'),
+                            selected: _gradeFilter == 'RETAKE',
+                            onSelected: (_) => setState(
+                              () => _gradeFilter = _gradeFilter == 'RETAKE'
+                                  ? null
+                                  : 'RETAKE',
+                            ),
+                          ),
+                          for (final grade in GradingRules.validGrades) ...[
+                            const SizedBox(width: 8),
+                            FilterChip(
+                              label: Text(grade),
+                              selected: _gradeFilter == grade,
+                              onSelected: (_) => setState(
+                                () => _gradeFilter = _gradeFilter == grade
+                                    ? null
+                                    : grade,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    if (filteredCourses.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 28),
+                        child: Text(
+                          'Tidak ada mata kuliah yang sesuai dengan pencarian atau filter.',
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                              ),
+                        ),
+                      ),
+                    ...filteredCourses.map((course) {
                       final colorScheme = Theme.of(context).colorScheme;
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 10),
@@ -117,8 +214,9 @@ class SemesterDetailScreen extends StatelessWidget {
                             padding: const EdgeInsets.symmetric(horizontal: 20),
                             decoration: BoxDecoration(
                               color: colorScheme.error,
-                              borderRadius:
-                                  BorderRadius.circular(AppTheme.cardRadius),
+                              borderRadius: BorderRadius.circular(
+                                AppTheme.cardRadius,
+                              ),
                             ),
                             child: Semantics(
                               label: 'Geser untuk menghapus ${course.name}',
@@ -140,8 +238,10 @@ class SemesterDetailScreen extends StatelessWidget {
                               course: course,
                             ),
                             onDelete: () async {
-                              final confirmed =
-                                  await _confirmDeleteCourse(context, course);
+                              final confirmed = await _confirmDeleteCourse(
+                                context,
+                                course,
+                              );
                               if (confirmed && context.mounted) {
                                 await _deleteCourseWithUndo(
                                   context,
@@ -204,6 +304,7 @@ class SemesterDetailScreen extends StatelessWidget {
             grade: selectedGrade!,
           );
           if (keepOpen) {
+            if (!sheetContext.mounted) return;
             setState(() {
               savedInSession++;
               isSaving = false;
@@ -226,6 +327,7 @@ class SemesterDetailScreen extends StatelessWidget {
           Navigator.of(sheetContext).pop();
         }
       } catch (e) {
+        if (!sheetContext.mounted) return;
         setState(() {
           isSaving = false;
           submitError = e.toString();
@@ -290,9 +392,7 @@ class SemesterDetailScreen extends StatelessWidget {
                           final weight = GradingRules.getGradeWeight(grade);
                           return DropdownMenuItem(
                             value: grade,
-                            child: Text(
-                              '$grade (Bobot ${formatGpa(weight)})',
-                            ),
+                            child: Text('$grade (Bobot ${formatGpa(weight)})'),
                           );
                         }).toList(),
                         onChanged: (value) {
@@ -327,10 +427,10 @@ class SemesterDetailScreen extends StatelessWidget {
                           onPressed: isSaving
                               ? null
                               : () => saveCourse(
-                                    sheetContext,
-                                    setState,
-                                    keepOpen: true,
-                                  ),
+                                  sheetContext,
+                                  setState,
+                                  keepOpen: true,
+                                ),
                           child: Text(
                             isSaving ? 'Menyimpan...' : 'Simpan & Tambah Lagi',
                           ),
@@ -353,14 +453,16 @@ class SemesterDetailScreen extends StatelessWidget {
                               onPressed: isSaving
                                   ? null
                                   : () => saveCourse(
-                                        sheetContext,
-                                        setState,
-                                        keepOpen: false,
-                                      ),
+                                      sheetContext,
+                                      setState,
+                                      keepOpen: false,
+                                    ),
                               child: Text(
                                 isSaving
                                     ? 'Menyimpan...'
-                                    : (course == null ? 'Simpan & Tutup' : 'Simpan'),
+                                    : (course == null
+                                          ? 'Simpan & Tutup'
+                                          : 'Simpan'),
                               ),
                             ),
                           ),
@@ -411,8 +513,11 @@ class SemesterDetailScreen extends StatelessWidget {
                     const SizedBox(height: 6),
                     Text(
                       'Tempel satu mata kuliah per baris dengan format:\nNama, SKS, Nilai (mendukung koma, titik koma, atau tab Excel).',
-                      style: Theme.of(sheetContext).textTheme.bodyMedium?.copyWith(
-                            color: Theme.of(sheetContext).colorScheme.onSurfaceVariant,
+                      style: Theme.of(sheetContext).textTheme.bodyMedium
+                          ?.copyWith(
+                            color: Theme.of(sheetContext)
+                                .colorScheme
+                                .onSurfaceVariant,
                           ),
                     ),
                     const SizedBox(height: 12),
@@ -420,8 +525,7 @@ class SemesterDetailScreen extends StatelessWidget {
                       controller: controller,
                       maxLines: 6,
                       decoration: const InputDecoration(
-                        hintText:
-                            'Algoritma, 3, A\nBasis Data, 3, B+\nKalkulus, 4, B',
+                        hintText: 'Algoritma, 3, A\nBasis Data, 3, B+\nKalkulus, 4, B',
                         alignLabelWithHint: true,
                       ),
                     ),
@@ -430,9 +534,7 @@ class SemesterDetailScreen extends StatelessWidget {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: Theme.of(sheetContext)
-                              .colorScheme
-                              .error
+                          color: Theme.of(sheetContext).colorScheme.error
                               .withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(10),
                         ),
@@ -444,8 +546,9 @@ class SemesterDetailScreen extends StatelessWidget {
                                 (err) => Text(
                                   '• $err',
                                   style: TextStyle(
-                                    color:
-                                        Theme.of(sheetContext).colorScheme.error,
+                                    color: Theme.of(sheetContext)
+                                        .colorScheme
+                                        .error,
                                     fontSize: 12,
                                   ),
                                 ),
@@ -473,8 +576,8 @@ class SemesterDetailScreen extends StatelessWidget {
                                 : () async {
                                     final result =
                                         BulkImportService.parseCourseLines(
-                                      controller.text,
-                                    );
+                                          controller.text,
+                                        );
                                     if (result.items.isEmpty &&
                                         result.errors.isEmpty) {
                                       setState(() {
@@ -494,26 +597,37 @@ class SemesterDetailScreen extends StatelessWidget {
                                       isSaving = true;
                                       errors = const [];
                                     });
-                                    final added = await provider.addMultipleCourses(
-                                      semesterId: semesterId,
-                                      courses: result.items,
-                                    );
-                                    if (sheetContext.mounted) {
-                                      Navigator.of(sheetContext).pop();
-                                    }
-                                    if (context.mounted) {
-                                      ScaffoldMessenger.of(context)
-                                        ..hideCurrentSnackBar()
-                                        ..showSnackBar(
-                                          SnackBar(
-                                            content: Text(
-                                              '$added mata kuliah berhasil ditambahkan.',
+                                    try {
+                                      final added = await provider
+                                          .addMultipleCourses(
+                                            semesterId: semesterId,
+                                            courses: result.items,
+                                          );
+                                      if (sheetContext.mounted) {
+                                        Navigator.of(sheetContext).pop();
+                                      }
+                                      if (context.mounted) {
+                                        ScaffoldMessenger.of(context)
+                                          ..hideCurrentSnackBar()
+                                          ..showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                '$added mata kuliah berhasil ditambahkan.',
+                                              ),
                                             ),
-                                          ),
-                                        );
+                                          );
+                                      }
+                                    } catch (e) {
+                                      if (!sheetContext.mounted) return;
+                                      setState(() {
+                                        isSaving = false;
+                                        errors = [e.toString()];
+                                      });
                                     }
                                   },
-                            child: Text(isSaving ? 'Menyimpan...' : 'Tambahkan'),
+                            child: Text(
+                              isSaving ? 'Menyimpan...' : 'Tambahkan',
+                            ),
                           ),
                         ),
                       ],
@@ -528,10 +642,7 @@ class SemesterDetailScreen extends StatelessWidget {
     );
   }
 
-  Future<bool> _confirmDeleteCourse(
-    BuildContext context,
-    Course course,
-  ) {
+  Future<bool> _confirmDeleteCourse(BuildContext context, Course course) {
     return showConfirmDeleteDialog(
       context: context,
       title: 'Hapus Mata Kuliah?',
@@ -545,7 +656,17 @@ class SemesterDetailScreen extends StatelessWidget {
     StudyProvider provider,
     Course course,
   ) async {
-    await provider.deleteCourse(course.id!);
+    try {
+      await provider.deleteCourse(course.id!);
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text('Gagal menghapus mata kuliah: $e')),
+        );
+      return;
+    }
     if (!context.mounted) return;
 
     ScaffoldMessenger.of(context)
@@ -555,13 +676,22 @@ class SemesterDetailScreen extends StatelessWidget {
           content: Text('Mata kuliah "${course.name}" dihapus'),
           action: SnackBarAction(
             label: 'Undo',
-            onPressed: () {
-              provider.addCourse(
-                semesterId: course.semesterId,
-                name: course.name,
-                credits: course.credits,
-                grade: course.grade,
-              );
+            onPressed: () async {
+              try {
+                await provider.addCourse(
+                  semesterId: course.semesterId,
+                  name: course.name,
+                  credits: course.credits,
+                  grade: course.grade,
+                );
+              } catch (e) {
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context)
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(
+                    SnackBar(content: Text('Gagal memulihkan mata kuliah: $e')),
+                  );
+              }
             },
           ),
         ),
@@ -612,15 +742,11 @@ class _MetricColumn extends StatelessWidget {
       children: [
         Text(
           label,
-          style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
+          style: Theme.of(context).textTheme.labelMedium
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
         const SizedBox(height: 4),
-        Text(
-          value,
-          style: Theme.of(context).textTheme.headlineSmall,
-        ),
+        Text(value, style: Theme.of(context).textTheme.headlineSmall),
       ],
     );
   }
@@ -659,8 +785,8 @@ class _CourseCard extends StatelessWidget {
                   Text(
                     '${course.credits} SKS • Bobot ${formatGpa(weight)}',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ),

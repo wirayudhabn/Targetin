@@ -32,31 +32,30 @@ class SettingsScreen extends StatelessWidget {
     }
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Pengaturan'),
-      ),
+      appBar: AppBar(title: const Text('Pengaturan')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           if (authProvider != null) ...[
-            Text(
-              'Akun',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
+            Text('Akun', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             _AccountCard(authProvider: authProvider),
             const SizedBox(height: 24),
           ],
-          Text(
-            'Tampilan Tema',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
+          Text('Tampilan Tema', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
           Card(
             child: RadioGroup<ThemeMode>(
               groupValue: themeProvider.themeMode,
               onChanged: (mode) {
-                if (mode != null) themeProvider.setThemeMode(mode);
+                if (mode != null) {
+                  themeProvider.setThemeMode(mode).catchError((Object error) {
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context)
+                      ..hideCurrentSnackBar()
+                      ..showSnackBar(SnackBar(content: Text(error.toString())));
+                  });
+                }
               },
               child: Column(
                 children: [
@@ -118,7 +117,8 @@ class SettingsScreen extends StatelessWidget {
             child: Column(
               children: [
                 ...GradingRules.creditLimitRules.map((rule) {
-                  final minIps = rule.minIpsInHundredths / GradingRules.scaleFactor;
+                  final minIps =
+                      rule.minIpsInHundredths / GradingRules.scaleFactor;
                   return ListTile(
                     title: Text('IPS >= ${formatGpa(minIps)}'),
                     trailing: Text(
@@ -165,7 +165,9 @@ class _CsvBackupCard extends StatelessWidget {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         const SnackBar(
-          content: Text('Data CSV disalin ke clipboard. Siap ditempel ke Excel/Catatan.'),
+          content: Text(
+            'Data CSV disalin ke clipboard. Siap ditempel ke Excel/Catatan.',
+          ),
         ),
       );
   }
@@ -181,27 +183,54 @@ class _CsvBackupCard extends StatelessWidget {
         return StatefulBuilder(
           builder: (dialogContext, setState) {
             return AlertDialog(
-              title: const Text('Impor Data CSV'),
+              title: const Text('Impor Banyak Data dengan Tempel'),
               content: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'Tempel data CSV dengan format:\nSemester, Mata Kuliah, SKS, Nilai\nSemester yang belum ada akan dibuat otomatis.',
-                      style: Theme.of(dialogContext).textTheme.bodyMedium?.copyWith(
+                      'Cara mudah:',
+                      style: Theme.of(dialogContext).textTheme.bodyMedium
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      '1. Buka Excel atau Spreadsheet.\n'
+                      '2. Siapkan 4 kolom: Semester, Mata Kuliah, SKS, Nilai.\n'
+                      '3. Salin seluruh barisnya, lalu tempel di kotak bawah.',
+                      style: Theme.of(dialogContext).textTheme.bodyMedium
+                          ?.copyWith(
                             color: Theme.of(dialogContext)
                                 .colorScheme
                                 .onSurfaceVariant,
                           ),
                     ),
                     const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Theme.of(dialogContext)
+                            .colorScheme
+                            .primaryContainer
+                            .withValues(alpha: 0.45),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        'Contoh 1 baris:\n'
+                        'Semester 1,Algoritma,3,A\n\n'
+                        'SKS harus 1–6. Nilai yang tersedia: A, B+, B, C+, C, D, E.\n'
+                        'Baris pertama boleh berupa judul kolom. Semester yang belum ada akan dibuat otomatis.',
+                        style: Theme.of(dialogContext).textTheme.bodyMedium,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
                     TextField(
                       controller: controller,
                       maxLines: 6,
                       decoration: const InputDecoration(
-                        hintText:
-                            'Semester,Mata Kuliah,SKS,Nilai\nSemester 1,Algoritma,3,A\nSemester 1,Kalkulus,4,B+',
+                        labelText: 'Tempel data di sini',
+                        hintText: 'Semester,Mata Kuliah,SKS,Nilai\nSemester 1,Algoritma,3,A\nSemester 1,Kalkulus,4,B+',
                         alignLabelWithHint: true,
                       ),
                     ),
@@ -221,16 +250,18 @@ class _CsvBackupCard extends StatelessWidget {
               ),
               actions: [
                 TextButton(
-                  onPressed:
-                      isSaving ? null : () => Navigator.of(dialogContext).pop(),
+                  onPressed: isSaving
+                      ? null
+                      : () => Navigator.of(dialogContext).pop(),
                   child: const Text('Batal'),
                 ),
                 FilledButton(
                   onPressed: isSaving
                       ? null
                       : () async {
-                          final result =
-                              BulkImportService.parseCsv(controller.text);
+                          final result = BulkImportService.parseCsv(
+                            controller.text,
+                          );
                           if (result.items.isEmpty && result.errors.isEmpty) {
                             setState(() {
                               errors = const [
@@ -249,21 +280,30 @@ class _CsvBackupCard extends StatelessWidget {
                             isSaving = true;
                             errors = const [];
                           });
-                          final imported =
-                              await studyProvider.importFromCsv(result.items);
-                          if (dialogContext.mounted) {
-                            Navigator.of(dialogContext).pop();
-                          }
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context)
-                              ..hideCurrentSnackBar()
-                              ..showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    'Impor selesai: $imported mata kuliah ditambahkan.',
+                          try {
+                            final imported = await studyProvider.importFromCsv(
+                              result.items,
+                            );
+                            if (dialogContext.mounted) {
+                              Navigator.of(dialogContext).pop();
+                            }
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context)
+                                ..hideCurrentSnackBar()
+                                ..showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      'Impor selesai: $imported mata kuliah ditambahkan.',
+                                    ),
                                   ),
-                                ),
-                              );
+                                );
+                            }
+                          } catch (e) {
+                            if (!dialogContext.mounted) return;
+                            setState(() {
+                              isSaving = false;
+                              errors = [e.toString()];
+                            });
                           }
                         },
                   child: Text(isSaving ? 'Mengimpor...' : 'Impor'),
@@ -284,14 +324,18 @@ class _CsvBackupCard extends StatelessWidget {
           ListTile(
             leading: const Icon(Icons.copy_all_outlined),
             title: const Text('Ekspor ke CSV (Salin)'),
-            subtitle: const Text('Salin seluruh semester & mata kuliah ke clipboard'),
+            subtitle: const Text(
+              'Salin seluruh semester & mata kuliah ke clipboard',
+            ),
             onTap: () => _exportCsv(context),
           ),
           const Divider(height: 1),
           ListTile(
             leading: const Icon(Icons.upload_file_outlined),
-            title: const Text('Impor dari CSV (Tempel)'),
-            subtitle: const Text('Isi banyak semester & mata kuliah sekaligus'),
+            title: const Text('Impor Banyak Data dengan Tempel'),
+            subtitle: const Text(
+              'Salin dari Excel/Spreadsheet, lalu tempel semua data sekaligus',
+            ),
             onTap: () => _showImportDialog(context),
           ),
         ],
@@ -371,14 +415,14 @@ class _AccountCard extends StatelessWidget {
             CircleAvatar(
               radius: 24,
               backgroundColor: colorScheme.primaryContainer,
-              backgroundImage:
-                  user.photoUrl != null ? NetworkImage(user.photoUrl!) : null,
+              backgroundImage: user.photoUrl != null
+                  ? NetworkImage(user.photoUrl!)
+                  : null,
               child: user.photoUrl == null
                   ? Text(
                       user.initials,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            color: colorScheme.onPrimaryContainer,
-                          ),
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(color: colorScheme.onPrimaryContainer),
                     )
                   : null,
             ),
@@ -396,9 +440,8 @@ class _AccountCard extends StatelessWidget {
                   if (user.email != null)
                     Text(
                       user.email!,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
+                      style: Theme.of(context).textTheme.bodyMedium
+                          ?.copyWith(color: colorScheme.onSurfaceVariant),
                     ),
                 ],
               ),

@@ -1,5 +1,8 @@
 import '../models/course.dart';
 import '../models/semester.dart';
+
+import 'package:sqflite/sqflite.dart';
+
 import 'database_helper.dart';
 
 /// Repository untuk operasi CRUD data semester dan mata kuliah di SQLite.
@@ -10,10 +13,17 @@ class StudyRepository {
   final DatabaseHelper _dbHelper;
 
   StudyRepository({DatabaseHelper? dbHelper})
-      : _dbHelper = dbHelper ?? DatabaseHelper.instance;
+    : _dbHelper = dbHelper ?? DatabaseHelper.instance;
 
   /// Mengganti database lokal saat akun pengguna berubah.
   Future<void> switchAccount(String? uid) => _dbHelper.switchAccount(uid);
+
+  Future<T> transaction<T>(
+    Future<T> Function(Transaction transaction) action,
+  ) async {
+    final db = await _dbHelper.database;
+    return db.transaction(action);
+  }
 
   /// Mengambil seluruh semester beserta daftar mata kuliahnya, diurutkan
   /// berdasarkan `order_index` lalu `id`.
@@ -38,10 +48,7 @@ class StudyRepository {
 
     return semesterMaps.map((map) {
       final id = map['id'] as int;
-      return Semester.fromMap(
-        map,
-        courses: coursesBySemester[id] ?? const [],
-      );
+      return Semester.fromMap(map, courses: coursesBySemester[id] ?? const []);
     }).toList();
   }
 
@@ -64,8 +71,11 @@ class StudyRepository {
   }
 
   /// Menambahkan semester baru ke database dan mengembalikan objek dengan `id`.
-  Future<Semester> insertSemester(Semester semester) async {
-    final db = await _dbHelper.database;
+  Future<Semester> insertSemester(
+    Semester semester, {
+    DatabaseExecutor? executor,
+  }) async {
+    final db = executor ?? await _dbHelper.database;
     final id = await db.insert(
       DatabaseHelper.tableSemesters,
       semester.toMap()..remove('id'),
@@ -98,8 +108,11 @@ class StudyRepository {
   }
 
   /// Menambahkan mata kuliah baru ke database dan mengembalikan objek dengan `id`.
-  Future<Course> insertCourse(Course course) async {
-    final db = await _dbHelper.database;
+  Future<Course> insertCourse(
+    Course course, {
+    DatabaseExecutor? executor,
+  }) async {
+    final db = executor ?? await _dbHelper.database;
     final id = await db.insert(
       DatabaseHelper.tableCourses,
       course.toMap()..remove('id'),

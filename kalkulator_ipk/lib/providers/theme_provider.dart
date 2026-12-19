@@ -29,14 +29,20 @@ class ThemeProvider extends ChangeNotifier {
   /// Mengubah tema dan menyimpannya secara persisten ke perangkat.
   Future<void> setThemeMode(ThemeMode mode) async {
     if (_themeMode == mode) return;
+    final previousMode = _themeMode;
     _themeMode = mode;
     notifyListeners();
 
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_themeModeKey, mode.name);
-    } catch (_) {
-      // Abaikan kegagalan penulisan preferensi agar UI tetap responsif.
+      final saved = await prefs.setString(_themeModeKey, mode.name);
+      if (!saved) {
+        throw Exception('SharedPreferences gagal menyimpan tema.');
+      }
+    } catch (e) {
+      _themeMode = previousMode;
+      notifyListeners();
+      throw Exception('Gagal menyimpan tema: $e');
     }
   }
 

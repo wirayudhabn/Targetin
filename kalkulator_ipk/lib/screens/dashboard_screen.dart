@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../models/semester.dart';
 import '../providers/study_provider.dart';
+import '../services/grading_rules.dart';
 import '../services/input_validator.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
@@ -15,10 +16,7 @@ import 'settings_screen.dart';
 class DashboardScreen extends StatelessWidget {
   final ValueChanged<int> onNavigateTab;
 
-  const DashboardScreen({
-    super.key,
-    required this.onNavigateTab,
-  });
+  const DashboardScreen({super.key, required this.onNavigateTab});
 
   @override
   Widget build(BuildContext context) {
@@ -64,15 +62,14 @@ class DashboardScreen extends StatelessWidget {
           if (provider.hasError) {
             return ErrorStateView(
               message: provider.errorMessage!,
-              onRetry: provider.loadSemesters,
+              onRetry: provider.retryLoad,
             );
           }
           if (provider.isEmpty) {
             return EmptyStateView(
               icon: Icons.school_outlined,
               title: 'Belum Ada Data Studi',
-              description:
-                  'Tambahkan semester pertama dan nilai mata kuliah untuk mulai menghitung IPK dan batas SKS.',
+              description: 'Tambahkan semester pertama dan nilai mata kuliah untuk mulai menghitung IPK dan batas SKS.',
               actionLabel: 'Buka Daftar Semester',
               onAction: () => onNavigateTab(1),
             );
@@ -93,7 +90,9 @@ class DashboardScreen extends StatelessWidget {
                   onAction: () => onNavigateTab(1),
                 ),
                 const SizedBox(height: 12),
-                ...provider.semesters.reversed.take(3).map(
+                ...provider.semesters.reversed
+                    .take(3)
+                    .map(
                       (semester) => Padding(
                         padding: const EdgeInsets.only(bottom: 10),
                         child: _SemesterSummaryTile(
@@ -133,6 +132,7 @@ class _HeroIpkCard extends StatelessWidget {
     final brightness = Theme.of(context).brightness;
     final ipk = provider.ipk;
     final trend = provider.ipsTrend;
+    final predicate = GradingRules.getPredicate(ipk);
 
     return AnimatedContainer(
       duration: AppTheme.motionDuration(context),
@@ -143,7 +143,9 @@ class _HeroIpkCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppTheme.cardRadius),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: brightness == Brightness.dark ? 0.25 : 0.08),
+            color: Colors.black.withValues(
+              alpha: brightness == Brightness.dark ? 0.25 : 0.08,
+            ),
             blurRadius: 16,
             offset: const Offset(0, 6),
           ),
@@ -160,28 +162,54 @@ class _HeroIpkCard extends StatelessWidget {
             children: [
               Text(
                 'IPK Kumulatif',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: Colors.white.withValues(alpha: 0.95),
-                    ),
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(color: Colors.white.withValues(alpha: 0.95)),
               ),
               if (trend != null) _TrendBadge(trend: trend),
             ],
           ),
           const SizedBox(height: 10),
-          Text(
-            formatGpa(ipk),
-            style: Theme.of(context).textTheme.displayMedium?.copyWith(
-                  color: Colors.white,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                formatGpa(ipk),
+                style: Theme.of(context).textTheme.displayMedium
+                    ?.copyWith(color: Colors.white),
+              ),
+              if (predicate != null) ...[
+                const SizedBox(width: 12),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: Text(
+                      predicate,
+                      style: Theme.of(context).textTheme.labelMedium
+                          ?.copyWith(color: Colors.white),
+                    ),
+                  ),
                 ),
+              ],
+            ],
           ),
           const SizedBox(height: 6),
           Text(
             ipk == null
                 ? 'Belum ada mata kuliah yang tercatat.'
                 : 'Dihitung dari ${provider.totalCredits} SKS pada ${provider.semesters.length} semester',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Colors.white.withValues(alpha: 0.92),
-                ),
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: Colors.white.withValues(alpha: 0.92)),
           ),
           const SizedBox(height: 16),
           _TargetProgressBar(provider: provider),
@@ -237,7 +265,14 @@ class _TargetProgressBar extends StatelessWidget {
     );
 
     if (newTarget != null) {
-      await provider.setTargetIpk(newTarget);
+      try {
+        await provider.setTargetIpk(newTarget);
+      } catch (e) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(e.toString())));
+      }
     }
   }
 
@@ -268,16 +303,14 @@ class _TargetProgressBar extends StatelessWidget {
               Expanded(
                 child: Text(
                   'Target IPK: ${formatGpa(provider.targetIpk)}',
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: Colors.white,
-                      ),
+                  style: Theme.of(context).textTheme.labelMedium
+                      ?.copyWith(color: Colors.white),
                 ),
               ),
               Text(
                 isReached ? 'Tercapai!' : '$percent%',
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: const Color(0xFFFDE68A),
-                    ),
+                style: Theme.of(context).textTheme.labelMedium
+                    ?.copyWith(color: const Color(0xFFFDE68A)),
               ),
               const SizedBox(width: 4),
               Semantics(
@@ -338,19 +371,19 @@ class _TrendBadge extends StatelessWidget {
     final icon = isUp
         ? Icons.trending_up_rounded
         : isDown
-            ? Icons.trending_down_rounded
-            : Icons.trending_flat_rounded;
+        ? Icons.trending_down_rounded
+        : Icons.trending_flat_rounded;
     final directionLabel = isUp
         ? 'Naik'
         : isDown
-            ? 'Turun'
-            : 'Stabil';
+        ? 'Turun'
+        : 'Stabil';
     // Warna latar badge dipilih agar kontras teks putih tetap >= 4,5:1.
     final bgColor = isUp
         ? const Color(0xFF15803D)
         : isDown
-            ? const Color(0xFFB91C1C)
-            : Colors.black.withValues(alpha: 0.28);
+        ? const Color(0xFFB91C1C)
+        : Colors.black.withValues(alpha: 0.28);
 
     return Semantics(
       label: 'Tren IPS $directionLabel ${formatTrend(trend)}',
@@ -367,9 +400,8 @@ class _TrendBadge extends StatelessWidget {
             const SizedBox(width: 4),
             Text(
               '$directionLabel ${formatTrend(trend)}',
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: Colors.white,
-                  ),
+              style: Theme.of(context).textTheme.labelMedium
+                  ?.copyWith(color: Colors.white),
             ),
           ],
         ),
@@ -411,8 +443,11 @@ class _QuickStatsRow extends StatelessWidget {
                         Expanded(
                           child: Text(
                             'Total SKS',
-                            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            style: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
                                 ),
                           ),
                         ),
@@ -427,8 +462,8 @@ class _QuickStatsRow extends StatelessWidget {
                     Text(
                       'IPS Terakhir: ${formatGpa(latestIps)}',
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          ),
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -455,8 +490,11 @@ class _QuickStatsRow extends StatelessWidget {
                         Expanded(
                           child: Text(
                             'Batas SKS Depan',
-                            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            style: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
                                 ),
                           ),
                         ),
@@ -465,7 +503,8 @@ class _QuickStatsRow extends StatelessWidget {
                     const SizedBox(height: 8),
                     Text(
                       maxCredits == null ? '-' : '$maxCredits SKS',
-                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      style: Theme.of(context).textTheme.headlineSmall
+                          ?.copyWith(
                             color: Theme.of(context).colorScheme.tertiary,
                           ),
                     ),
@@ -475,8 +514,8 @@ class _QuickStatsRow extends StatelessWidget {
                           ? 'Isi mata kuliah dulu'
                           : 'Berdasarkan IPS akhir',
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          ),
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -508,10 +547,7 @@ class _SectionHeader extends StatelessWidget {
         Flexible(
           child: Text(title, style: Theme.of(context).textTheme.titleLarge),
         ),
-        TextButton(
-          onPressed: onAction,
-          child: Text(actionLabel),
-        ),
+        TextButton(onPressed: onAction, child: Text(actionLabel)),
       ],
     );
   }
@@ -552,9 +588,8 @@ class _SemesterSummaryTile extends StatelessWidget {
           ),
           child: Text(
             'IPS ${formatGpa(ips)}',
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: colorScheme.onPrimaryContainer,
-                ),
+            style: Theme.of(context).textTheme.labelMedium
+                ?.copyWith(color: colorScheme.onPrimaryContainer),
           ),
         ),
       ),

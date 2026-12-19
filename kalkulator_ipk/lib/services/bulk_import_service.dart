@@ -34,10 +34,7 @@ class BulkParseResult<T> {
   final List<T> items;
   final List<String> errors;
 
-  const BulkParseResult({
-    required this.items,
-    required this.errors,
-  });
+  const BulkParseResult({required this.items, required this.errors});
 
   bool get hasErrors => errors.isNotEmpty;
 }
@@ -49,13 +46,89 @@ class BulkImportService {
 
   /// Memecah baris teks berdasarkan pemisah yang paling sesuai (tab, `;`, atau `,`).
   static List<String> _splitFields(String line) {
-    if (line.contains('\t')) {
-      return line.split('\t').map((e) => e.trim()).toList();
+    final delimiter = _detectDelimiter(line);
+    return _parseDelimitedRows(line, delimiter).first;
+  }
+
+  static String _detectDelimiter(String raw) {
+    final sample = raw.trimLeft();
+    var tabCount = 0;
+    var semicolonCount = 0;
+    var commaCount = 0;
+    var inQuotes = false;
+
+    for (var i = 0; i < sample.length; i++) {
+      final char = sample[i];
+      if (char == '"') {
+        if (inQuotes && i + 1 < sample.length && sample[i + 1] == '"') {
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (!inQuotes) {
+        if (char == '\t') {
+          tabCount++;
+        } else if (char == ';') {
+          semicolonCount++;
+        } else if (char == ',') {
+          commaCount++;
+        } else if (char == '\n' || char == '\r') {
+          break;
+        }
+      }
     }
-    if (line.contains(';')) {
-      return line.split(';').map((e) => e.trim()).toList();
+
+    if (tabCount >= semicolonCount && tabCount >= commaCount && tabCount > 0) {
+      return '\t';
     }
-    return line.split(',').map((e) => e.trim()).toList();
+    if (semicolonCount >= commaCount && semicolonCount > 0) {
+      return ';';
+    }
+    return ',';
+  }
+
+  static List<List<String>> _parseDelimitedRows(String raw, String delimiter) {
+    final rows = <List<String>>[];
+    var fields = <String>[];
+    final field = StringBuffer();
+    var inQuotes = false;
+
+    void addField() {
+      fields.add(field.toString().trim());
+      field.clear();
+    }
+
+    void addRow() {
+      addField();
+      rows.add(fields);
+      fields = <String>[];
+    }
+
+    for (var i = 0; i < raw.length; i++) {
+      final char = raw[i];
+      if (char == '"') {
+        if (inQuotes && i + 1 < raw.length && raw[i + 1] == '"') {
+          field.write('"');
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (!inQuotes && char == delimiter) {
+        addField();
+      } else if (!inQuotes && (char == '\n' || char == '\r')) {
+        if (char == '\r' && i + 1 < raw.length && raw[i + 1] == '\n') {
+          i++;
+        }
+        addRow();
+      } else {
+        field.write(char);
+      }
+    }
+
+    if (field.isNotEmpty || fields.isNotEmpty) {
+      addRow();
+    }
+    return rows;
   }
 
   /// Parsing teks multi-baris mata kuliah untuk satu semester:
@@ -130,7 +203,10 @@ class BulkImportService {
   }
 
   static String _escapeCsv(String value) {
-    if (value.contains(',') || value.contains('"') || value.contains('\n')) {
+    if (value.contains(',') ||
+        value.contains('"') ||
+        value.contains('\n') ||
+        value.contains('\r')) {
       return '"${value.replaceAll('"', '""')}"';
     }
     return value;
@@ -141,21 +217,24 @@ class BulkImportService {
   static BulkParseResult<ParsedCsvCourseLine> parseCsv(String rawCsv) {
     final items = <ParsedCsvCourseLine>[];
     final errors = <String>[];
-    final lines = rawCsv.split(RegExp(r'\r?\n'));
+    final delimiter = _detectDelimiter(rawCsv);
+    final rows = _parseDelimitedRows(rawCsv, delimiter);
 
-    for (var i = 0; i < lines.length; i++) {
-      final line = lines[i].trim();
-      if (line.isEmpty) continue;
+    var hasSeenDataRow = false;
+    for (var i = 0; i < rows.length; i++) {
+      final parts = rows[i];
+      if (parts.every((field) => field.isEmpty)) continue;
 
       final rowNumber = i + 1;
-      final parts = _splitFields(line);
 
       // Lewati baris header jika ada.
-      if (i == 0 &&
+      if (!hasSeenDataRow &&
           parts.length >= 2 &&
           parts[0].toLowerCase() == 'semester') {
+        hasSeenDataRow = true;
         continue;
       }
+      hasSeenDataRow = true;
 
       if (parts.length < 4) {
         errors.add(
@@ -164,14 +243,10 @@ class BulkImportService {
         continue;
       }
 
-      final semesterName = parts[0].replaceAll('"', '').trim();
-      final gradeRaw = parts[parts.length - 1].replaceAll('"', '').trim().toUpperCase();
-      final creditsRaw = parts[parts.length - 2].replaceAll('"', '').trim();
-      final courseName = parts
-          .sublist(1, parts.length - 2)
-          .join(', ')
-          .replaceAll('"', '')
-          .trim();
+      final semesterName = parts[0].trim();
+      final gradeRaw = parts[parts.length - 1].trim().toUpperCase();
+      final creditsRaw = parts[parts.length - 2].trim();
+      final courseName = parts.sublist(1, parts.length - 2).join(', ').trim();
 
       if (semesterName.isEmpty) {
         errors.add('Baris $rowNumber: Nama semester tidak boleh kosong.');
