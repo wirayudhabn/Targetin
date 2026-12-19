@@ -1,11 +1,11 @@
 {
-    "name": "kalkulator_ipk",
-    "short_name": "kalkulator_ipk",
+    "name": "Targetin",
+    "short_name": "Targetin",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "Targetin - kalkulator IPK dan rencana studi.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

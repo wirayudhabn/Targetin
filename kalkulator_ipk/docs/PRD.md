@@ -1,5 +1,5 @@
-# PRD: Kalkulator IPK dan Rencana Studi
-Versi: 1.0 (PRD terbalik dari kode) | Tanggal: 18 Desember 2026 | Pemilik: I Putu Wirayudha Brahmananda (NIM 2401020059, sesuai README) | Status: Draft untuk ditinjau
+# PRD: Targetin (Kalkulator IPK dan Rencana Studi)
+Versi: 1.1 | Tanggal: 18 Desember 2026 | Pemilik: I Putu Wirayudha Brahmananda (NIM 2401020059, sesuai README) | Status: Diperbarui untuk Targetin (Branding, UI/UX, & Login Opsional)
 
 > PRD ini disusun dari kode, `README.md`, dan `docs/spec.md` yang ada. Isinya menggambarkan aplikasi sebagaimana dibangun. Bagian yang tidak bisa dipastikan dari kode ditandai di bagian 11.
 
@@ -38,6 +38,10 @@ Mahasiswa S1 yang memakai skala nilai 4,0 dengan huruf A, B+, B, C+, C, D, E dan
 | FR-13 | Chip warna nilai huruf | Tiap nilai huruf tampil dengan chip berwarna. | Bonus |
 | FR-14 | Layar Pengaturan menampilkan aturan | Tabel bobot nilai dan batas SKS ditampilkan dari konfigurasi aturan, bukan angka tertulis ulang. | Bonus |
 | FR-15 | Predikat kelulusan (mis. Cumlaude) | Hanya jika aturannya ada di file konfigurasi. **Belum dibuat.** | Opsional |
+| FR-16 | Login opsional (Google, Email, Tamu) | Pengguna dapat masuk dengan Google, Email/Password (masuk & daftar), atau memilih **Lanjut tanpa akun (Mode Tamu)** agar tetap bisa dipakai offline. Pesan error bahasa Indonesia jelas saat batal/tanpa internet/gagal. | Wajib |
+| FR-17 | Data lokal terpisah per akun | Data semester & mata kuliah disimpan lokal di SQLite per `uid` (`targetin_<uid>.db`), sedangkan Mode Tamu memakai database bawaan (`kalkulator_ipk.db`). Tanpa sinkronisasi cloud. | Wajib |
+| FR-18 | Bagian Akun di Pengaturan | Menampilkan profil dasar (foto/inisial, nama, email) dan tombol **Keluar** dengan dialog konfirmasi, atau status Mode Tamu dengan tombol **Masuk**. | Wajib |
+| FR-19 | Identitas aplikasi Targetin | Nama tampil **Targetin**, `applicationId` `com.wirayudha.targetin`, ikon launcher & adaptive icon (termasuk monochrome Android 13+), serta logo pada layar Login dan Beranda. | Wajib |
 
 ## 5. Aturan Bisnis
 Seluruh angka ada di `lib/services/grading_rules.dart`.
@@ -70,7 +74,8 @@ Seluruh angka ada di `lib/services/grading_rules.dart`.
 | SC-03 | Detail Semester | Daftar mata kuliah, IPS, form tambah/ubah (bottom sheet) | Dari SC-02 |
 | SC-04 | Simulasi Target | Hitung IPS minimal untuk target IPK | Tab bawah |
 | SC-05 | Grafik IPS | Tren IPS per semester | Tab bawah |
-| SC-06 | Pengaturan | Pilih tema, lihat aturan nilai dan batas SKS | Dari SC-01 |
+| SC-06 | Pengaturan | Kelola akun/keluar, pilih tema, lihat aturan nilai dan batas SKS | Dari SC-01 |
+| SC-07 | Login / Selamat Datang | Masuk dengan Google, Email/Password, atau Lanjut tanpa akun (Mode Tamu) | Gerbang awal saat belum ada sesi |
 
 ## 8. Alur Pengguna Utama
 1. **Isi data:** SC-02, tambah semester, buka SC-03, tambah mata kuliah dengan nama, SKS, nilai. IPS muncul.
@@ -84,9 +89,11 @@ Seluruh angka ada di `lib/services/grading_rules.dart`.
 **semesters:** `id` INTEGER PK AUTOINCREMENT, `name` TEXT NOT NULL UNIQUE, `order_index` INTEGER NOT NULL.
 **courses:** `id` INTEGER PK AUTOINCREMENT, `semester_id` INTEGER NOT NULL FK ke semesters(id) ON DELETE CASCADE, `name` TEXT NOT NULL, `credits` INTEGER NOT NULL, `grade` TEXT NOT NULL.
 Preferensi tema: kunci `app_theme_mode` di shared_preferences (`system`, `light`, `dark`).
+Preferensi sesi tamu: kunci `auth_guest_mode` di shared_preferences (`bool`).
+Pemisahan database lokal: `kalkulator_ipk.db` untuk Mode Tamu dan `targetin_<uid>.db` untuk akun terautentikasi.
 
 ## 10. Di Luar Cakupan
-- Akun, login, sinkronisasi cloud, atau backup.
+- Sinkronisasi cloud atau backup jarak jauh (data tetap lokal di perangkat).
 - Ekspor transkrip (PDF/CSV).
 - Aturan nilai yang bisa diubah pengguna di dalam aplikasi.
 - Dukungan iOS, web, dan desktop.

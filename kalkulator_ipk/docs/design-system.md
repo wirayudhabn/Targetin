@@ -9,13 +9,14 @@ Dokumen ini disusun menggunakan panduan **ui-ux-pro-max** untuk stack **Flutter 
 Menggunakan pendekatan *Education Teal* sebagai warna utama, *Amber* sebagai aksen aksi/target, serta warna semantik yang jelas untuk status akademik.
 
 ### Mode Terang (Light Mode)
-| Token | Hex | Penggunaan |
-|---|---|---|
-| `primary` | `#0D9488` | Aksi utama, tombol primer, garis grafik IPS, highlight kartu IPK |
-| `onPrimary` | `#FFFFFF` | Teks/ikon di atas warna `primary` |
-| `primaryContainer` | `#CCFBF1` | Latar chip aktif, container ringan |
-| `onPrimaryContainer` | `#115E59` | Teks di atas `primaryContainer` |
-| `secondary` | `#0F766E` | Elemen pendukung & indikator sekunder |
+| Token | Hex | Rasio Kontras | Penggunaan |
+|---|---|---|---|
+| `primary` | `#0F766E` | 5,47:1 (vs `#FFFFFF`) | Aksi utama, tombol primer, teks teal kecil di atas latar terang, highlight kartu IPK |
+| `brandTealLarge` | `#0D9488` | 3,74:1 (vs `#FFFFFF`) | Khusus elemen besar: garis grafik IPS, ikon besar, judul tebal (>= 18pt / 14pt bold) |
+| `onPrimary` | `#FFFFFF` | 5,47:1 (vs `#0F766E`) | Teks/ikon di atas warna `primary` |
+| `primaryContainer` | `#CCFBF1` | - | Latar chip aktif, container ringan |
+| `onPrimaryContainer` | `#115E59` | > 7:1 | Teks di atas `primaryContainer` |
+| `secondary` | `#115E59` | 7,52:1 (vs `#FFFFFF`) | Elemen pendukung, ujung gradasi kartu hero, & indikator sekunder |
 | `tertiary` / Accent | `#D97706` | Penanda target simulasi, batas SKS, dan aksen perhatian |
 | `background` / `surface` | `#F4FBF9` | Latar belakang utama layar |
 | `surfaceContainerLow` | `#FFFFFF` | Latar belakang `Card` standar |
@@ -74,7 +75,7 @@ Skala spasi kelipatan `4dp` agar tata letak konsisten dan lapang:
 ## 4. Gaya Kartu IPK (Hero Card)
 
 Kartu IPK di Dashboard menjadi pusat perhatian visual:
-- **Bentuk**: Rounded rectangle `16dp` dengan gradasi halus dari `primary` ke `secondary` (mode terang: `#0D9488` → `#0F766E`; mode gelap: `#115E59` → `#0F3D3E`).
+- **Bentuk**: Rounded rectangle `16dp` dengan gradasi halus dari `primary` ke `secondary` (mode terang: `#0F766E` → `#115E59`; mode gelap: `#115E59` → `#0F3D3E`) agar seluruh teks putih memenuhi kontras >= 4,5:1.
 - **Konten**:
   1. Label `"IPK Kumulatif"` + badge predikat/status bila tersedia data.
   2. Angka IPK besar (`42px`, `tabularFigures`, format 2 desimal mis. `3,45`), atau `"-"` saat belum ada data.

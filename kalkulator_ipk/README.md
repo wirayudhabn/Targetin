@@ -1,4 +1,4 @@
-# Kalkulator IPK dan Rencana Studi
+# <img src="assets/branding/targetin-logo-512.png" width="32" alt="Logo Targetin" /> Targetin — Kalkulator IPK dan Rencana Studi
 
 Aplikasi mobile Flutter untuk membantu mahasiswa mencatat nilai mata kuliah per semester, menghitung Indeks Prestasi Semester (IPS) dan Indeks Prestasi Kumulatif (IPK), menentukan batas maksimum SKS semester berikutnya, memvisualisasikan tren IPS dalam grafik, serta mensimulasikan IPS minimal untuk mencapai target IPK.
 
@@ -20,7 +20,11 @@ Proyek ini dibuat untuk memenuhi **UAS Pemrograman Mobile (IF23P1903)**.
 3. **Penentuan Batas SKS Semester Depan** — Menghitung batas maksimum SKS secara otomatis berdasarkan IPS semester terakhir yang memiliki mata kuliah.
 4. **Simulasi Target IPK** — Menghitung IPS minimal semester depan untuk mencapai target IPK (dengan input angka dan slider), dibulatkan ke atas (*ceil*) pada 2 desimal.
 5. **Grafik Tren IPS (`fl_chart`)** — Menampilkan grafik garis tren IPS per semester dengan animasi halus dan tooltip interaktif.
-6. **Persistensi Lokal & Pengaturan Tema** — Data semester dan mata kuliah disimpan di SQLite (`sqflite`), sedangkan preferensi tema Material 3 (Sistem, Terang, Gelap) disimpan dengan `shared_preferences`.
+6. **Persistensi Lokal & Pengaturan Tema** — Data semester dan mata kuliah disimpan di SQLite (`sqflite`) secara terpisah per akun (`targetin_<uid>.db`) atau mode tamu (`kalkulator_ipk.db`), sedangkan preferensi tema Material 3 (Sistem, Terang, Gelap) disimpan dengan `shared_preferences`.
+7. **Login Opsional (Google, Email/Password, & Mode Tamu)** — Autentikasi melalui Firebase Auth (`firebase_auth` + `google_sign_in`) bersifat opsional; pengguna tetap dapat memilih **Lanjut tanpa akun (Mode Tamu)** secara offline. Tidak ada sinkronisasi cloud.
+
+### Catatan Privasi
+Aplikasi hanya membaca profil dasar akun (UID, nama tampilan, email, dan URL foto profil) untuk menampilkan identitas di Beranda/Pengaturan dan memisahkan database SQLite lokal per akun. Tidak ada token yang disimpan manual dan tidak ada data nilai yang dikirim ke server/cloud.
 
 ---
 
@@ -78,7 +82,20 @@ lib/
 
 ## Cara Menjalankan Aplikasi
 
-Pastikan Flutter SDK (stable terbaru, Dart 3) sudah terpasang dan emulator atau perangkat Android terhubung.
+Aplikasi ini menargetkan platform **Android** saja (emulator atau perangkat Android fisik; folder `ios`, `web`, dan desktop dari template bawaan tidak didukung). Pastikan Flutter SDK (stable terbaru, Dart 3) sudah terpasang dan emulator atau perangkat Android terhubung.
+
+### Catatan Setup Firebase (untuk Login Google & Email)
+File `android/app/google-services.json` **tidak disertakan di repositori publik** demi keamanan. Untuk mengaktifkan login Google/Email di perangkat Anda:
+1. Buat proyek di Firebase Console, tambahkan aplikasi Android dengan `applicationId` `com.wirayudha.targetin`.
+2. Daftarkan SHA-1 debug perangkat Anda dan aktifkan provider **Google** serta **Email/Password** di menu **Authentication**.
+   Untuk APK release, daftar juga SHA-1 keystore release dengan:
+
+   ```bash
+   keytool -list -v -keystore android/app/release-keystore.jks -alias targetin-release
+   ```
+
+   Setelah menambahkan SHA-1 release, unduh ulang `google-services.json` agar OAuth client release tercatat.
+3. Unduh `google-services.json` ke `kalkulator_ipk/android/app/google-services.json`.
 
 ```bash
 cd kalkulator_ipk
@@ -108,6 +125,23 @@ flutter test
 ## Build APK Release
 
 Untuk membangun file APK versi rilis Android:
+
+1. Buat keystore release sendiri dan jangan commit keystore atau password:
+
+```bash
+keytool -genkeypair -v -keystore android/app/release-keystore.jks -storetype JKS -alias targetin-release -keyalg RSA -keysize 2048 -validity 10000
+```
+
+2. Buat `android/key.properties` (file ini diabaikan Git):
+
+```properties
+storePassword=<password-keystore>
+keyPassword=<password-key>
+keyAlias=targetin-release
+storeFile=app/release-keystore.jks
+```
+
+3. Bangun APK:
 
 ```bash
 cd kalkulator_ipk
@@ -144,8 +178,9 @@ Output split APK berada di folder `build/app/outputs/flutter-apk/` (`app-armeabi
 | ![Simulasi Target](docs/screenshots/03-simulasi-target.png) | ![Grafik IPS](docs/screenshots/04-grafik-ips.png) |
 | *Placeholder: `docs/screenshots/03-simulasi-target.png`* | *Placeholder: `docs/screenshots/04-grafik-ips.png`* |
 
-*(Opsional)* Screenshot tambahan untuk Mode Gelap / Pengaturan:
+*(Opsional)* Screenshot tambahan yang perlu diambil:
 - `docs/screenshots/05-pengaturan-dark-mode.png`
+- `docs/screenshots/06-login.png`
 
 ---
 

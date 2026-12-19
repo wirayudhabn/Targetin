@@ -67,4 +67,35 @@ class GradingRules {
 
   /// Batas SKS bawaan jika IPS di bawah semua ambang batas (< 2,00).
   static const int defaultMinCredits = 15;
+
+  /// Tabel predikat kelulusan diurutkan dari ambang IPK tertinggi ke terendah (FR-15).
+  static const List<GraduationPredicateRule> predicateRules = [
+    GraduationPredicateRule(minIpkInHundredths: 351, label: 'Cumlaude'),
+    GraduationPredicateRule(minIpkInHundredths: 301, label: 'Sangat Memuaskan'),
+    GraduationPredicateRule(minIpkInHundredths: 276, label: 'Memuaskan'),
+    GraduationPredicateRule(minIpkInHundredths: 200, label: 'Cukup'),
+  ];
+
+  /// Mengembalikan label predikat berdasarkan IPK yang sudah dibulatkan 2 desimal.
+  static String? getPredicate(double? ipk) {
+    if (ipk == null) return null;
+    final ipkInHundredths = (ipk * scaleFactor).round();
+    for (final rule in predicateRules) {
+      if (ipkInHundredths >= rule.minIpkInHundredths) {
+        return rule.label;
+      }
+    }
+    return 'Perlu Peningkatan';
+  }
+}
+
+/// Satu aturan ambang predikat kelulusan berdasarkan IPK (skala ratusan).
+class GraduationPredicateRule {
+  final int minIpkInHundredths;
+  final String label;
+
+  const GraduationPredicateRule({
+    required this.minIpkInHundredths,
+    required this.label,
+  });
 }

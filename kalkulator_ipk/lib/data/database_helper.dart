@@ -18,18 +18,43 @@ class DatabaseHelper {
 
   final DatabaseFactory? _customFactory;
   final String? _customPath;
+  String _activeDatabaseName = databaseName;
   Database? _database;
+  Future<void> _switchQueue = Future<void>.value();
 
-  DatabaseHelper._internal()
-      : _customFactory = null,
-        _customPath = null;
+  /// Menentukan nama file database berdasarkan `uid` akun.
+  /// Mode tamu (`uid == null`) memakai database lama (`kalkulator_ipk.db`).
+  static String databaseNameForAccount(String? uid) {
+    if (uid == null || uid.trim().isEmpty) {
+      return databaseName;
+    }
+    final safeUid = uid.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+    return 'targetin_$safeUid.db';
+  }
+
+  /// Mengganti koneksi database lokal sesuai akun yang aktif.
+  Future<void> switchAccount(String? uid) async {
+    final operation = _switchQueue.then((_) async {
+      final nextName = databaseNameForAccount(uid);
+      if (_activeDatabaseName == nextName) return;
+      await close();
+      _activeDatabaseName = nextName;
+    });
+    _switchQueue = operation.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    await operation;
+  }
+
+  DatabaseHelper._internal() : _customFactory = null, _customPath = null;
 
   /// Konstruktor khusus untuk pengujian (misalnya memakai database in-memory).
   DatabaseHelper.forTesting({
     required DatabaseFactory databaseFactory,
     String path = inMemoryDatabasePath,
-  })  : _customFactory = databaseFactory,
-        _customPath = path;
+  }) : _customFactory = databaseFactory,
+       _customPath = path;
 
   /// Mengambil instance database yang sudah terbuka, atau membukanya jika belum.
   Future<Database> get database async {
@@ -54,7 +79,7 @@ class DatabaseHelper {
     }
 
     final dbPath = await getDatabasesPath();
-    final path = join(dbPath, databaseName);
+    final path = join(dbPath, _activeDatabaseName);
 
     return openDatabase(
       path,
