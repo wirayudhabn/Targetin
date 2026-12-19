@@ -1,15 +1,12 @@
-# <img src="assets/branding/targetin-logo-512.png" width="32" alt="Logo Targetin" /> Targetin — Kalkulator IPK dan Rencana Studi
+# <img src="kalkulator_ipk/assets/branding/targetin-logo-512.png" width="32" alt="Logo Targetin" /> Targetin — Kalkulator IPK dan Rencana Studi
 
-Aplikasi mobile Flutter untuk membantu mahasiswa mencatat nilai mata kuliah per semester, menghitung Indeks Prestasi Semester (IPS) dan Indeks Prestasi Kumulatif (IPK), menentukan batas maksimum SKS semester berikutnya, memvisualisasikan tren IPS dalam grafik, serta mensimulasikan IPS minimal untuk mencapai target IPK.
+Aplikasi mobile Flutter open source untuk membantu mahasiswa mencatat nilai mata kuliah per semester, menghitung Indeks Prestasi Semester (IPS) dan Indeks Prestasi Kumulatif (IPK), menentukan batas maksimum SKS semester berikutnya, memvisualisasikan tren IPS dalam grafik, serta mensimulasikan IPS minimal untuk mencapai target IPK.
 
-Proyek ini dibuat untuk memenuhi **UAS Pemrograman Mobile (IF23P1903)**.
+Targetin dikembangkan sebagai proyek yang terbuka untuk dipelajari, digunakan, dan dikembangkan lebih lanjut oleh komunitas.
 
-## Identitas Mahasiswa
+## Pengembang
 
-- **Nama:** I Putu Wirayudha Brahmananda
-- **NIM:** 2401020059
-- **Mata Kuliah:** Pemrograman Mobile (IF23P1903)
-- **Jenis Pengerjaan:** Individu
+- [I Putu Wirayudha Brahmananda](https://github.com/wirayudhabn) — pengembang utama dan maintainer
 
 ---
 
@@ -30,7 +27,7 @@ Aplikasi hanya membaca profil dasar akun (UID, nama tampilan, email, dan URL fot
 
 ## Aturan Bisnis
 
-Seluruh konstanta aturan bisnis disimpan terpusat di [`lib/services/grading_rules.dart`](lib/services/grading_rules.dart) dan dibaca oleh [`lib/services/gpa_calculator.dart`](lib/services/gpa_calculator.dart):
+Seluruh konstanta aturan bisnis disimpan terpusat di [`lib/services/grading_rules.dart`](kalkulator_ipk/lib/services/grading_rules.dart) dan dibaca oleh [`lib/services/gpa_calculator.dart`](kalkulator_ipk/lib/services/gpa_calculator.dart):
 
 ### 1. Bobot Nilai Huruf
 | Nilai Huruf | Bobot |
@@ -67,7 +64,7 @@ $$\text{IPS Minimal} = \frac{\text{Target IPK} \times (\text{SKS}_{\text{lama}} 
 ## Struktur Folder
 
 ```text
-lib/
+kalkulator_ipk/lib/
 ├── data/        # DatabaseHelper (sqflite) & StudyRepository
 ├── models/      # Model Semester & Course (toMap, fromMap, copyWith)
 ├── providers/   # StudyProvider & ThemeProvider (Provider / ChangeNotifier)
@@ -166,27 +163,27 @@ Output split APK berada di folder `build/app/outputs/flutter-apk/` (`app-armeabi
 
 ## Screenshot Aplikasi
 
-> **Catatan:** Ambil screenshot dari emulator/perangkat lalu simpan ke folder `docs/screenshots/` dan perbarui tautan gambar di bawah ini.
+> **Catatan:** Ambil screenshot dari emulator/perangkat lalu simpan ke folder `kalkulator_ipk/docs/screenshots/` dan perbarui tautan gambar di bawah ini.
 
 | 1. Beranda (Dashboard) | 2. Daftar & Detail Semester |
 | :---: | :---: |
-| ![Dashboard](docs/screenshots/01-dashboard.png) | ![Semester](docs/screenshots/02-semester-detail.png) |
-| *Placeholder: `docs/screenshots/01-dashboard.png`* | *Placeholder: `docs/screenshots/02-semester-detail.png`* |
+| ![Dashboard](kalkulator_ipk/docs/screenshots/01-dashboard.png) | ![Semester](kalkulator_ipk/docs/screenshots/02-semester-detail.png) |
+| *Placeholder: `kalkulator_ipk/docs/screenshots/01-dashboard.png`* | *Placeholder: `kalkulator_ipk/docs/screenshots/02-semester-detail.png`* |
 
 | 3. Simulasi Target IPK | 4. Grafik Tren IPS |
 | :---: | :---: |
-| ![Simulasi Target](docs/screenshots/03-simulasi-target.png) | ![Grafik IPS](docs/screenshots/04-grafik-ips.png) |
-| *Placeholder: `docs/screenshots/03-simulasi-target.png`* | *Placeholder: `docs/screenshots/04-grafik-ips.png`* |
+| ![Simulasi Target](kalkulator_ipk/docs/screenshots/03-simulasi-target.png) | ![Grafik IPS](kalkulator_ipk/docs/screenshots/04-grafik-ips.png) |
+| *Placeholder: `kalkulator_ipk/docs/screenshots/03-simulasi-target.png`* | *Placeholder: `kalkulator_ipk/docs/screenshots/04-grafik-ips.png`* |
 
 *(Opsional)* Screenshot tambahan yang perlu diambil:
-- `docs/screenshots/05-pengaturan-dark-mode.png`
-- `docs/screenshots/06-login.png`
+- `kalkulator_ipk/docs/screenshots/05-pengaturan-dark-mode.png`
+- `kalkulator_ipk/docs/screenshots/06-login.png`
 
 ---
 
-## Dokumen Pendukung Demo UAS
+## Dokumen Pendukung
 
-- Naskah Demo Video (3–5 menit): [`docs/demo-script.md`](docs/demo-script.md)
-- 10 Pertanyaan Dosen & Jawaban Singkat: [`docs/qa-dosen.md`](docs/qa-dosen.md)
-- Spesifikasi Proyek: [`docs/spec.md`](docs/spec.md)
-- Design System: [`docs/design-system.md`](docs/design-system.md)
+- Naskah Demo Video (3–5 menit): [`docs/demo-script.md`](kalkulator_ipk/docs/demo-script.md)
+- 10 Pertanyaan Dosen & Jawaban Singkat: [`docs/qa-dosen.md`](kalkulator_ipk/docs/qa-dosen.md)
+- Spesifikasi Proyek: [`docs/spec.md`](kalkulator_ipk/docs/spec.md)
+- Design System: [`docs/design-system.md`](kalkulator_ipk/docs/design-system.md)
