@@ -226,21 +226,19 @@ Semester yang belum ada akan dibuat otomatis. Data ini akan ditambahkan ke data 
 
 ## Screenshot Aplikasi
 
-> **Catatan:** Ambil screenshot dari emulator/perangkat lalu simpan ke folder `kalkulator_ipk/docs/screenshots/` dan perbarui tautan gambar di bawah ini.
+> Screenshot berikut diambil dari aplikasi Targetin dan disimpan di folder `kalkulator_ipk/docs/screenshots/`.
 
 | 1. Beranda (Dashboard) | 2. Daftar & Detail Semester |
 | :---: | :---: |
 | ![Dashboard](kalkulator_ipk/docs/screenshots/01-dashboard.jpeg) | ![Semester](kalkulator_ipk/docs/screenshots/02-semester-detail.jpeg) |
-| *Placeholder: `kalkulator_ipk/docs/screenshots/01-dashboard.png`* | *Placeholder: `kalkulator_ipk/docs/screenshots/02-semester-detail.png`* |
 
 | 3. Simulasi Target IPK | 4. Grafik Tren IPS |
 | :---: | :---: |
 | ![Simulasi Target](kalkulator_ipk/docs/screenshots/03-simulasi-target.jpeg) | ![Grafik IPS](kalkulator_ipk/docs/screenshots/04-grafik-ips.jpeg) |
-| *Placeholder: `kalkulator_ipk/docs/screenshots/03-simulasi-target.png`* | *Placeholder: `kalkulator_ipk/docs/screenshots/04-grafik-ips.png`* |
 
-*(Opsional)* Screenshot tambahan yang perlu diambil:
-- `kalkulator_ipk/docs/screenshots/05-pengaturan-dark-mode.jpeg`
-- `kalkulator_ipk/docs/screenshots/06-login.jpeg`
+| 5. Pengaturan Dark Mode | 6. Login |
+| :---: | :---: |
+| ![Pengaturan Dark Mode](kalkulator_ipk/docs/screenshots/05-pengaturan-dark-mode.jpeg) | ![Login](kalkulator_ipk/docs/screenshots/06-login.jpeg) |
 
 ---
 
