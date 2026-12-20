@@ -200,6 +200,19 @@ void main() {
     expect(find.text('Masuk dengan Google'), findsOneWidget);
     expect(find.text('Masuk'), findsOneWidget);
     expect(find.text('Lanjut tanpa akun (Mode Tamu)'), findsOneWidget);
+
+    final loginScaffold = tester.widget<Scaffold>(find.byType(Scaffold));
+    expect(
+      loginScaffold.backgroundColor,
+      AppTheme.lightTheme.colorScheme.surface,
+    );
+    final loginButton = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Masuk'),
+    );
+    expect(
+      loginButton.style?.backgroundColor?.resolve(<WidgetState>{}),
+      AppTheme.lightTheme.colorScheme.primary,
+    );
   });
 
   testWidgets(

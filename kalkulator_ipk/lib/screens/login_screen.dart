@@ -3,8 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
 
-/// Layar Selamat Datang & Masuk (SC-07) dengan gaya Minimalist Warm UI:
-/// - Latar krem hangat dengan dekorasi geometris abstrak di kiri & kanan atas
+/// Layar Selamat Datang & Masuk (SC-07) dengan gaya tema aplikasi:
+/// - Latar tema dengan dekorasi geometris abstrak di kiri & kanan atas
 /// - Field berbingkai membulat dengan floating label Material 3
 /// - Tombol penuh membulat (pill) untuk Email, Google, dan Mode Tamu
 class LoginScreen extends StatefulWidget {
@@ -15,14 +15,6 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  // Palet hangat khusus layar Login (oranye kontras >= 4,5:1 di atas putih/krem).
-  static const Color _warmCreamBg = Color(0xFFFAF7F2);
-  static const Color _warmOrangePrimary = Color(0xFFC2410C);
-  static const Color _warmYellowShape = Color(0xFFFDE68A);
-  static const Color _warmOrangeShape = Color(0xFFFDBA74);
-  static const Color _warmFieldBg = Color(0xFFFFFFFF);
-  static const Color _warmOutline = Color(0xFFE7E0D6);
-
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
@@ -55,34 +47,30 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  InputDecoration _warmInputDecoration({
+  InputDecoration _loginInputDecoration({
     required String label,
     required IconData icon,
-    required bool isDark,
     Widget? suffixIcon,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
-    final fillColor = isDark ? colorScheme.surfaceContainerLow : _warmFieldBg;
-    final borderColor = isDark ? colorScheme.outlineVariant : _warmOutline;
-    final focusColor = isDark ? colorScheme.tertiary : _warmOrangePrimary;
 
     return InputDecoration(
       labelText: label,
       prefixIcon: Icon(icon),
       suffixIcon: suffixIcon,
       filled: true,
-      fillColor: fillColor,
+      fillColor: colorScheme.surfaceContainerLow,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(18),
-        borderSide: BorderSide(color: borderColor),
+        borderSide: BorderSide(color: colorScheme.outlineVariant),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(18),
-        borderSide: BorderSide(color: borderColor),
+        borderSide: BorderSide(color: colorScheme.outlineVariant),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(18),
-        borderSide: BorderSide(color: focusColor, width: 2),
+        borderSide: BorderSide(color: colorScheme.primary, width: 2),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(18),
@@ -102,15 +90,14 @@ class _LoginScreenState extends State<LoginScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final auth = context.watch<AuthProvider>();
 
-    final bgColor = isDark ? colorScheme.surface : _warmCreamBg;
-    final accentColor = isDark ? colorScheme.tertiary : _warmOrangePrimary;
-    final buttonFg = isDark ? colorScheme.onTertiary : Colors.white;
+    final accentColor = isDark ? colorScheme.tertiary : colorScheme.primary;
+    final buttonFg = isDark ? colorScheme.onTertiary : colorScheme.onPrimary;
 
     return Scaffold(
-      backgroundColor: bgColor,
+      backgroundColor: colorScheme.surface,
       body: Stack(
         children: [
-          // Dekorasi geometris abstrak di kiri atas (setengah lingkaran kuning)
+          // Dekorasi geometris abstrak di kiri atas
           Positioned(
             top: -56,
             left: -48,
@@ -119,14 +106,17 @@ class _LoginScreenState extends State<LoginScreen> {
                 width: 164,
                 height: 164,
                 decoration: BoxDecoration(
-                  color: (isDark ? colorScheme.tertiary : _warmYellowShape)
-                      .withValues(alpha: isDark ? 0.16 : 0.65),
+                  color:
+                      (isDark
+                              ? colorScheme.tertiary
+                              : colorScheme.primaryContainer)
+                          .withValues(alpha: isDark ? 0.16 : 0.65),
                   shape: BoxShape.circle,
                 ),
               ),
             ),
           ),
-          // Dekorasi geometris abstrak di kanan atas (segitiga oranye)
+          // Dekorasi geometris abstrak di kanan atas
           Positioned(
             top: 0,
             right: 0,
@@ -134,8 +124,11 @@ class _LoginScreenState extends State<LoginScreen> {
               child: CustomPaint(
                 size: const Size(128, 128),
                 painter: _TopRightTrianglePainter(
-                  color: (isDark ? colorScheme.tertiary : _warmOrangeShape)
-                      .withValues(alpha: isDark ? 0.18 : 0.45),
+                  color:
+                      (isDark
+                              ? colorScheme.tertiary
+                              : colorScheme.tertiaryContainer)
+                          .withValues(alpha: isDark ? 0.18 : 0.45),
                 ),
               ),
             ),
@@ -218,10 +211,9 @@ class _LoginScreenState extends State<LoginScreen> {
                               TextFormField(
                                 controller: _nameController,
                                 textCapitalization: TextCapitalization.words,
-                                decoration: _warmInputDecoration(
+                                decoration: _loginInputDecoration(
                                   label: 'Nama Lengkap (opsional)',
                                   icon: Icons.person_outline,
-                                  isDark: isDark,
                                 ),
                               ),
                               const SizedBox(height: 14),
@@ -229,10 +221,9 @@ class _LoginScreenState extends State<LoginScreen> {
                             TextFormField(
                               controller: _emailController,
                               keyboardType: TextInputType.emailAddress,
-                              decoration: _warmInputDecoration(
+                              decoration: _loginInputDecoration(
                                 label: 'Email',
                                 icon: Icons.email_outlined,
-                                isDark: isDark,
                               ),
                               validator: (value) {
                                 final text = value?.trim() ?? '';
@@ -249,10 +240,9 @@ class _LoginScreenState extends State<LoginScreen> {
                             TextFormField(
                               controller: _passwordController,
                               obscureText: _obscurePassword,
-                              decoration: _warmInputDecoration(
+                              decoration: _loginInputDecoration(
                                 label: 'Kata Sandi',
                                 icon: Icons.lock_outline,
-                                isDark: isDark,
                                 suffixIcon: IconButton(
                                   tooltip: _obscurePassword
                                       ? 'Tampilkan kata sandi'
@@ -303,11 +293,8 @@ class _LoginScreenState extends State<LoginScreen> {
                       const SizedBox(height: 12),
                       OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
-                          backgroundColor:
-                              isDark ? colorScheme.surfaceContainerLow : _warmFieldBg,
-                          side: BorderSide(
-                            color: isDark ? colorScheme.outlineVariant : _warmOutline,
-                          ),
+                          backgroundColor: colorScheme.surfaceContainerLow,
+                          side: BorderSide(color: colorScheme.outlineVariant),
                           minimumSize: const Size(double.infinity, 52),
                           shape: const StadiumBorder(),
                         ),
